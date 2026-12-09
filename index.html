@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRADESTEP — Learn. Practice. Trade. Grow. | NSE &amp; BSE Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #060911;
+      color: #E5E7EB;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-mono, .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerScroll 42s linear infinite;
+    }
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
+    @keyframes flashUp {
+      0% { background-color: rgba(16, 185, 129, 0.28); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background-color: rgba(239, 68, 68, 0.28); }
+      100% { background-color: transparent; }
+    }
+    .tick-flash-up { animation: flashUp 0.55s ease-out; }
+    .tick-flash-down { animation: flashDown 0.55s ease-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070B14; }
+    ::-webkit-scrollbar-thumb { background: #1F2937; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374151; }
+  </style>
+</head>
+<body class="bg-[#060911] text-gray-200 antialiased min-h-screen pb-16 lg:pb-0">
+  <div id="app"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATIC DOMAIN DATA (12 NSE/BSE EQUITIES, 6 INDICES, 5 LEVELS, 10 MODULES)
+    // =========================================================================
+    const STOCK_SEEDS = [
+      { symbol: 'RELIANCE', company: 'Reliance Industries Ltd', isin: 'INE002A01018', exchange: 'NSE', sector: 'Energy & Retail', base: 1284.50 },
+      { symbol: 'TCS', company: 'Tata Consultancy Services', isin: 'INE467B01029', exchange: 'NSE', sector: 'IT Services', base: 4186.20 },
+      { symbol: 'HDFCBANK', company: 'HDFC Bank Ltd', isin: 'INE040A01034', exchange: 'NSE', sector: 'Banking', base: 1742.80 },
+      { symbol: 'INFY', company: 'Infosys Ltd', isin: 'INE009A01021', exchange: 'NSE', sector: 'IT Services', base: 1894.40 },
+      { symbol: 'ICICIBANK', company: 'ICICI Bank Ltd', isin: 'INE090A01021', exchange: 'NSE', sector: 'Banking', base: 1296.15 },
+      { symbol: 'ITC', company: 'ITC Ltd', isin: 'INE154A01025', exchange: 'NSE', sector: 'FMCG', base: 478.60 },
+      { symbol: 'TATAPOWER', company: 'Tata Power Company Ltd', isin: 'INE245A01021', exchange: 'NSE', sector: 'Utilities & Renewables', base: 412.35 },
+      { symbol: 'BEL', company: 'Bharat Electronics Ltd', isin: 'INE263A01024', exchange: 'NSE', sector: 'Defence & Aerospace', base: 308.90 },
+      { symbol: 'PERSISTENT', company: 'Persistent Systems Ltd', isin: 'INE262H01021', exchange: 'NSE', sector: 'IT Midcap', base: 5842.00 },
+      { symbol: 'CDSL', company: 'Central Depository Services', isin: 'INE736A01011', exchange: 'NSE', sector: 'Capital Markets', base: 1648.75 },
+      { symbol: 'KPITTECH', company: 'KPIT Technologies Ltd', isin: 'INE04I401011', exchange: 'BSE', sector: 'Auto Tech ER&D', base: 1462.30 },
+      { symbol: 'SUZLON', company: 'Suzlon Energy Ltd', isin: 'INE040H01021', exchange: 'NSE', sector: 'Renewable Energy', base: 64.85 },
+    ];
+
+    const INDEX_SEEDS = [
+      { id: 'NIFTY50', name: 'NIFTY 50', exchange: 'NSE', prevClose: 24382.50, ltp: 24518.35 },
+      { id: 'SENSEX', name: 'S&P BSE SENSEX', exchange: 'BSE', prevClose: 80142.10, ltp: 80586.40 },
+      { id: 'NIFTYBANK', name: 'NIFTY BANK', exchange: 'NSE', prevClose: 52110.25, ltp: 52468.80 },
+      { id: 'NIFTYNEXT50', name: 'NIFTY NEXT 50', exchange: 'NSE', prevClose: 69420.00, ltp: 69184.60 },
+      { id: 'NIFTYMID100', name: 'NIFTY MIDCAP 100', exchange: 'NSE', prevClose: 56812.40, ltp: 57294.15 },
+      { id: 'BSE500', name: 'S&P BSE 500', exchange: 'BSE', prevClose: 36245.80, ltp: 36412.90 },
+    ];
+
+    const LEVEL_DEFINITIONS = [
+      { level: 1, title: 'Stock Market Foundation', guidance: '₹100 – ₹200', maxSuggestedExposureInr: 200, reqModules: 0, minQuizAvg: 0, minSlTrades: 0, reqCert: false },
+      { level: 2, title: 'Beginner Trader', guidance: '₹200 – ₹500', maxSuggestedExposureInr: 500, reqModules: 3, minQuizAvg: 80, minSlTrades: 2, reqCert: false },
+      { level: 3, title: 'Developing Trader', guidance: '₹1,000 – ₹3,000', maxSuggestedExposureInr: 3000, reqModules: 6, minQuizAvg: 80, minSlTrades: 4, reqCert: false },
+      { level: 4, title: 'Intermediate Trader', guidance: 'Up to ₹5,000', maxSuggestedExposureInr: 5000, reqModules: 9, minQuizAvg: 85, minSlTrades: 6, reqCert: false },
+      { level: 5, title: 'Independent Trader', guidance: 'Up to ₹10,000+', maxSuggestedExposureInr: 10000, reqModules: 10, minQuizAvg: 85, minSlTrades: 8, reqCert: true },
+    ];
+
+    const RISK_CERT_QUESTIONS = [
+      {
+        id: 'rc1',
+        q: 'With ₹20,000 capital, 1% max risk per trade, Entry at ₹1,000, and Stop-Loss at ₹980, what is the maximum disciplined position size?',
+        options: ['20 shares', '10 shares', '5 shares', '50 shares'],
+        correct: 1,
+      },
+      {
+        id: 'rc2',
+        q: 'For a BUY equity order, where must the mandatory Stop-Loss (SL) be placed relative to Entry Price?',
+        options: ['Equal to Entry Price', 'Strictly above Entry Price', 'Strictly below Entry Price (SL < Entry)', 'Stop-Loss is optional for CNC orders'],
+        correct: 2,
+      },
+      {
+        id: 'rc3',
+        q: 'Under TRADESTEP progression rules, what happens if a learner makes +40% virtual profit in Paper Sandbox without completing modules or using Stop-Loss?',
+        options: ['They immediately unlock Level 5', 'They skip Level 2 and Level 3', 'They remain at their current level because profit alone never unlocks levels', 'They receive live broker margin automatically'],
+        correct: 2,
+      },
+      {
+        id: 'rc4',
+        q: 'How does TRADESTEP connect to supported Indian brokers (Zerodha Kite, Upstox, DhanHQ, Angel One) for live routing?',
+        options: ['By storing the user’s trading password and 2FA PIN in encrypted cookies', 'Via Broker OAuth 2.0 tokens with zero password, PIN, or OTP storage', 'By asking mentors to log in on the user’s behalf', 'Via SMS OTP forwarding'],
+        correct: 1,
+      },
+      {
+        id: 'rc5',
+        q: 'What is the statutory Stamp Duty rate on the BUY side of an NSE/BSE CNC (delivery) equity trade in India?',
+        options: ['0.003%', '0.015%', '0.10%', '0.025%'],
+        correct: 1,
+      },
+    ];
+
+    const LEARNING_MODULES = [
+      {
+        id: 1, title: 'Introduction to the Indian Stock Market', category: 'Foundations',
+        chapters: [
+          { title: 'Why Companies List Equity Shares', startSec: 0, caption: 'Companies issue equity via IPOs on NSE and BSE to raise long-term growth capital without taking debt.' },
+          { title: 'Primary vs. Secondary Markets', startSec: 40, caption: 'Primary markets create new shares; secondary markets provide daily liquidity and price discovery among investors.' },
+          { title: 'SEBI & Investor Protection', startSec: 80, caption: 'SEBI regulates exchanges, brokers, and depositories to enforce transparency, T+1 settlement, and fair execution.' },
+        ],
+        quiz: [
+          { q: 'Which regulator oversees Indian equity exchanges and brokers?', options: ['RBI', 'SEBI', 'IRDAI', 'TRAI'], correct: 1 },
+          { q: 'Where do existing shareholders trade already-listed shares?', options: ['Primary IPO market', 'Secondary market (NSE/BSE)', 'Private debt desk', 'RBI window'], correct: 1 },
+          { q: 'What is the standard equity settlement cycle in India?', options: ['T+5', 'T+3', 'T+1', 'T+7'], correct: 2 },
+        ],
+      },
+      {
+        id: 2, title: 'NSE, BSE and How Stock Exchanges Work', category: 'Market Structure',
+        chapters: [
+          { title: 'Order Matching Engine (Price-Time Priority)', startSec: 0, caption: 'Exchanges match best bid and ask prices electronically using strict price-time priority.' },
+          { title: 'ISINs, Tick Size & Market Depth', startSec: 40, caption: 'Every Indian security has a unique 12-character ISIN (e.g., INE002A01018) and trades in ₹0.05 tick increments.' },
+          { title: 'Circuit Breakers & Price Bands', startSec: 80, caption: 'Index and stock circuit limits pause extreme volatility to protect orderly price discovery.' },
+        ],
+        quiz: [
+          { q: 'How do NSE and BSE prioritize limit orders at the same price?', options: ['Largest quantity first', 'Random lottery', 'Time priority (FIFO)', 'Alphabetical broker code'], correct: 2 },
+          { q: 'What is the standard tick size for most NSE/BSE equities?', options: ['₹0.05', '₹1.00', '₹0.50', '₹5.00'], correct: 0 },
+          { q: 'What uniquely identifies an equity security across both NSE and BSE?', options: ['PIN code', '12-character ISIN', 'PAN number', 'IFSC code'], correct: 1 },
+        ],
+      },
+      {
+        id: 3, title: 'Demat Accounts, Trading Accounts and Brokers', category: 'Infrastructure',
+        chapters: [
+          { title: 'NSDL & CDSL Depositories', startSec: 0, caption: 'Demat accounts hold your shares electronically at CDSL or NSDL, separate from your broker’s balance sheet.' },
+          { title: '3-in-1 Flow: Bank, Trading & Demat', startSec: 40, caption: 'Your bank funds the trading account, the broker routes orders to NSE/BSE, and CDSL/NSDL settles shares.' },
+          { title: 'OAuth 2.0 Security & Zero-Credential Policy', startSec: 80, caption: 'Never share your broker password, 2FA PIN, or OTP with third-party apps; use revocable OAuth 2.0 sessions.' },
+        ],
+        quiz: [
+          { q: 'Which institutions hold dematerialized equity shares in India?', options: ['NSDL and CDSL', 'SEBI and RBI', 'SBI and HDFC', 'NSE Clearing only'], correct: 0 },
+          { q: 'Why should you never enter your broker PIN/OTP on an educational platform?', options: ['It slows down charts', 'It violates zero-credential security and risks unauthorized account access', 'It doubles STT', 'It disables T+1 settlement'], correct: 1 },
+          { q: 'Which account executes buy/sell orders on the exchange?', options: ['Savings account', 'Trading account via SEBI-registered broker', 'PPF account', 'Fixed deposit'], correct: 1 },
+        ],
+      },
+      {
+        id: 4, title: 'Understanding Shares, Prices and Market Orders', category: 'Order Mechanics',
+        chapters: [
+          { title: 'Bid-Ask Spread & Slippage', startSec: 0, caption: 'Market orders execute immediately at the best opposite quote, incurring bid-ask spread and potential slippage.' },
+          { title: 'Limit Orders & Price Control', startSec: 40, caption: 'Limit orders guarantee your maximum buy price or minimum sell price, though execution is not guaranteed.' },
+          { title: 'CNC Delivery vs. MIS Intraday & Statutory Costs', startSec: 80, caption: 'CNC carries delivery overnight (0.1% STT both sides); MIS squares off same day (0.025% STT sell side only).' },
+        ],
+        quiz: [
+          { q: 'Which order type guarantees execution price or better, but not immediate fill?', options: ['MARKET', 'LIMIT', 'AMO', 'IOC'], correct: 1 },
+          { q: 'In Indian equities, what is STT on a CNC delivery trade?', options: ['0.1% on both Buy and Sell', '0.025% on Buy only', 'Zero STT', '18% GST'], correct: 0 },
+          { q: 'What happens to an open MIS intraday position if not closed before square-off?', options: ['Converts to CNC automatically for free', 'Auto-squared off by broker risk desk', 'Carried for 30 days', 'Cancelled without P&L'], correct: 1 },
+        ],
+      },
+      {
+        id: 5, title: 'Candlestick Charts and Technical Analysis', category: 'Price Action',
+        chapters: [
+          { title: 'Anatomy of an OHLC Candlestick', startSec: 0, caption: 'Each candle summarizes Open, High, Low, and Close; emerald bodies indicate Close >= Open, rose indicates Close < Open.' },
+          { title: 'Rejection Wicks & Volume Confirmation', startSec: 40, caption: 'Long lower wicks near demand zones paired with rising volume histograms signal buyer absorption.' },
+          { title: 'Multi-Timeframe Context (1D to 5m)', startSec: 80, caption: 'Anchor bias on higher timeframes (1D/1H) before timing entries on lower timeframes (5m/15m).' },
+        ],
+        quiz: [
+          { q: 'What four prices does a single candlestick encode?', options: ['Bid, Ask, Spread, Tax', 'Open, High, Low, Close', 'Margin, Risk, Target, Lot', 'ISIN, Tick, Volume, VWAP'], correct: 1 },
+          { q: 'When is a candlestick colored emerald/bullish?', options: ['Close >= Open', 'High == Low', 'Volume is zero', 'Open > Close'], correct: 0 },
+          { q: 'Why inspect volume alongside candlestick breakouts?', options: ['To calculate stamp duty', 'To confirm participation and conviction behind price movement', 'To bypass Stop-Loss', 'To change ISIN'], correct: 1 },
+        ],
+      },
+      {
+        id: 6, title: 'Support, Resistance and Market Trends', category: 'Market Structure',
+        chapters: [
+          { title: 'Higher Highs & Higher Lows', startSec: 0, caption: 'An uptrend is defined structurally by consecutive higher highs and higher lows; breaks signal regime shifts.' },
+          { title: 'Horizontal Support & Resistance Zones', startSec: 40, caption: 'Support and resistance act as liquidity zones rather than exact single-tick lines.' },
+          { title: 'Role Reversal & False Breakouts', startSec: 80, caption: 'Broken resistance often retests as new support; disciplined Stop-Loss placement protects against traps.' },
+        ],
+        quiz: [
+          { q: 'What defines a classic structural uptrend?', options: ['Lower highs and lower lows', 'Higher highs and higher lows', 'Flat volume', 'RSI below 20'], correct: 1 },
+          { q: 'How should traders treat support and resistance levels?', options: ['As zones of supply/demand', 'As guaranteed reversal points without SL', 'As SEBI tax bands', 'As fixed 1% intervals'], correct: 0 },
+          { q: 'What protects capital during a false breakout?', options: ['Removing Stop-Loss', 'Pre-defined Stop-Loss beyond invalidation', 'Doubling position size', 'Switching to MIS'], correct: 1 },
+        ],
+      },
+      {
+        id: 7, title: 'Indicators: RSI, MACD and Moving Averages', category: 'Quantitative Tools',
+        chapters: [
+          { title: 'EMA 20 & EMA 50 Trend Filtering', startSec: 0, caption: 'Exponential Moving Averages weight recent closes more heavily; EMA 20 > EMA 50 reflects short-term bullish momentum.' },
+          { title: 'VWAP Institutional Benchmark', startSec: 40, caption: 'VWAP measures volume-weighted average price across the session, widely used by institutions for fair value.' },
+          { title: 'RSI (14) Momentum & Regimes', startSec: 80, caption: 'Wilder’s RSI (14) oscillates 0–100 with 70/30 reference bands; divergences warn of waning momentum.' },
+        ],
+        quiz: [
+          { q: 'How does EMA differ from SMA?', options: ['EMA ignores closing prices', 'EMA applies greater weight to recent price data', 'EMA only works on BSE', 'EMA replaces Stop-Loss'], correct: 1 },
+          { q: 'What does VWAP incorporate that standard moving averages do not?', options: ['Trading volume', 'Brokerage fees', 'Stamp duty', 'ISIN'], correct: 0 },
+          { q: 'What are the standard reference thresholds on an RSI (14) sub-pane?', options: ['10 and 90', '70 and 30', '50 and 100', '5 and 15'], correct: 1 },
+        ],
+      },
+      {
+        id: 8, title: 'Fundamental Analysis and Company Research', category: 'Valuation & Quality',
+        chapters: [
+          { title: 'Revenue Growth, Margins & ROE', startSec: 0, caption: 'Consistent operating margins and Return on Equity (ROE) above cost of capital indicate durable business quality.' },
+          { title: 'Debt-to-Equity & Cash Flow Quality', startSec: 40, caption: 'Operating cash flow should track net profit; excessive leverage magnifies downside in downturns.' },
+          { title: 'Valuation Ratios (P/E, EV/EBITDA)', startSec: 80, caption: 'Compare valuation multiples against sector peers and historical bands rather than in isolation.' },
+        ],
+        quiz: [
+          { q: 'Which metric checks whether accounting profits convert into actual cash?', options: ['Operating Cash Flow', 'Tick size', 'Bid-ask spread', 'RSI(14)'], correct: 0 },
+          { q: 'Why compare P/E ratios within the same sector?', options: ['All sectors have identical capital intensity', 'Growth and margin profiles vary widely across industries', 'SEBI mandates equal P/E', 'To avoid STT'], correct: 1 },
+          { q: 'What risk does a high Debt-to-Equity ratio introduce?', options: ['Interest burden and solvency stress during slowdowns', 'Lower tick size', 'Higher dividend automatically', 'Zero GST'], correct: 0 },
+        ],
+      },
+      {
+        id: 9, title: 'Risk Management and Trading Psychology', category: 'Capital Protection',
+        chapters: [
+          { title: 'The 1% Risk-Per-Trade Rule', startSec: 0, caption: 'Sizing positions from Stop-Loss distance ensures a losing streak never cripples your capital base.' },
+          { title: 'Asymmetric Risk-to-Reward (1:2+)', startSec: 40, caption: 'Targeting at least 1:2 R:R allows profitability even with a 40–45% win rate.' },
+          { title: 'Eliminating Revenge Trading & FOMO', startSec: 80, caption: 'Pre-committed SL orders and daily loss limits prevent emotional decision-making after losses.' },
+        ],
+        quiz: [
+          { q: 'If Risk = ₹200 and Target Profit = ₹500, what is the R:R ratio?', options: ['1 : 1', '1 : 2.5', '2.5 : 1', '1 : 0.4'], correct: 1 },
+          { q: 'How is disciplined share quantity computed?', options: ['Max Risk / |Entry - StopLoss|', 'Capital / 2', 'Entry * StopLoss', 'Random lot'], correct: 0 },
+          { q: 'What is the best cure for revenge trading after a loss?', options: ['Double quantity next trade', 'Remove Stop-Loss', 'Step away and respect daily loss limits', 'Switch to tips'], correct: 2 },
+        ],
+      },
+      {
+        id: 10, title: 'Developing Your Own Trading Strategy', category: 'Execution & Process',
+        chapters: [
+          { title: 'Written Playbook: Setup, Trigger, Invalidation', startSec: 0, caption: 'Every trade needs an objective entry trigger, mandatory Stop-Loss invalidation, and target management plan.' },
+          { title: 'Journaling & Expectancy Tracking', startSec: 40, caption: 'Log every paper and live execution with R-multiples to measure real expectancy over 30+ trades.' },
+          { title: 'Graduating from Sandbox to Guided Live Execution', startSec: 80, caption: 'Scale exposure gradually through Levels 1–5 only after proving process consistency and passing Risk Certification.' },
+        ],
+        quiz: [
+          { q: 'What must every rule-based trading playbook define before entry?', options: ['Setup, trigger, mandatory SL invalidation, and target', 'Only target price', 'A guaranteed profit percentage', 'Social media sentiment'], correct: 0 },
+          { q: 'Why journal trades in R-multiples?', options: ['To hide losses', 'To standardize performance relative to planned risk', 'To avoid brokerage', 'To skip quizzes'], correct: 1 },
+          { q: 'What is required to unlock Level 5 on TRADESTEP?', options: ['100% on Risk Certification Exam, 10 modules, >=85% quiz avg, and 8 SL paper trades', 'Only ₹50,000 profit', 'A mentor’s password', 'Zero Stop-Losses'], correct: 0 },
+        ],
+      },
+    ];
+
+    const RBAC_MATRIX = {
+      SUPER_ADMIN: {
+        label: 'SUPER_ADMIN',
+        permitted: ['Manage platform config & feature flags', 'Inspect append-only audit logs', 'Review escalated compliance incidents', 'Manage admin & mentor role assignments'],
+        boundaries: ['Cannot bypass mandatory Stop-Loss check on orders', 'Cannot view or store broker passwords/PINs/OTPs', 'Cannot mutate or delete audit_logs rows'],
+      },
+      ADMIN: {
+        label: 'ADMIN',
+        permitted: ['Approve curriculum updates & workshops', 'Monitor platform health & stream status', 'View user progression metrics & support queues'],
+        boundaries: ['Cannot execute trades on behalf of users', 'Cannot manually override Risk Certification 100% requirement', 'Cannot access broker OAuth tokens'],
+      },
+      SUPPORT_AGENT: {
+        label: 'SUPPORT_AGENT',
+        permitted: ['Triage & resolve user support tickets', 'Verify OAuth connection status (metadata only)', 'Guide learners on statutory charges & level rules'],
+        boundaries: ['Cannot place, modify, or cancel orders', 'Cannot view encrypted OAuth tokens or financial credentials', 'Cannot alter quiz scores'],
+      },
+      MENTOR: {
+        label: 'MENTOR',
+        permitted: ['Host scheduled educational workshops', 'Review anonymized trade setups & R:R journaling', 'Answer conceptual TA/FA questions'],
+        boundaries: ['ZERO access to brokerage accounts or order execution', 'Prohibited from issuing stock tips or buy/sell calls', 'Cannot modify user levels'],
+      },
+      REGISTERED_USER: {
+        label: 'REGISTERED_USER',
+        permitted: ['Trade in Paper Sandbox & authorized OAuth Live mode', 'Complete 10-Module Academy, Quizzes & Risk Cert', 'Book mentor workshops & submit support tickets'],
+        boundaries: ['Level 1–4 live exposure capped by progression rules', 'Every order requires valid directional Stop-Loss', 'Cannot access admin audit views in production'],
+      },
+    };
+
+    const BLUEPRINT_FILES = {
+      schema: {
+        filename: 'tradestep_schema.sql',
+        title: 'PostgreSQL 16 Schema (tradestep_schema.sql)',
+        content: `-- TRADESTEP Production Database Schema (PostgreSQL 16)
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_code VARCHAR(32) UNIQUE NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  role VARCHAR(32) NOT NULL DEFAULT 'REGISTERED_USER'
+    CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPPORT_AGENT', 'MENTOR', 'REGISTERED_USER')),
+  mfa_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  current_level SMALLINT NOT NULL DEFAULT 1 CHECK (current_level BETWEEN 1 AND 5),
+  paper_margin_available NUMERIC(14, 2) NOT NULL DEFAULT 100000.00 CHECK (paper_margin_available >= 0),
+  disciplined_sl_trades INTEGER NOT NULL DEFAULT 0 CHECK (disciplined_sl_trades >= 0),
+  risk_cert_passed BOOLEAN NOT NULL DEFAULT FALSE,
+  risk_cert_score SMALLINT CHECK (risk_cert_score BETWEEN 0 AND 100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE broker_oauth_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  broker_provider VARCHAR(40) NOT NULL
+    CHECK (broker_provider IN ('ZERODHA_KITE', 'UPSTOX', 'DHAN_HQ', 'ANGEL_ONE_SMARTAPI')),
+  oauth_client_ref VARCHAR(128) NOT NULL,
+  encrypted_access_token TEXT NOT NULL,
+  token_scope VARCHAR(120) NOT NULL DEFAULT 'orders:write holdings:read',
+  status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE'
+    CHECK (status IN ('ACTIVE', 'REVOKED', 'EXPIRED')),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  revoked_at TIMESTAMPTZ
+);
+
+CREATE TABLE module_progress (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  module_id SMALLINT NOT NULL CHECK (module_id BETWEEN 1 AND 10),
+  video_progress_sec INTEGER NOT NULL DEFAULT 0 CHECK (video_progress_sec >= 0),
+  quiz_score SMALLINT CHECK (quiz_score BETWEEN 0 AND 100),
+  completed BOOLEAN NOT NULL DEFAULT FALSE,
+  completed_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, module_id)
+);
+
+CREATE TABLE orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  idempotency_key VARCHAR(128) UNIQUE NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  execution_mode VARCHAR(24) NOT NULL
+    CHECK (execution_mode IN ('PAPER_SANDBOX', 'LIVE_BROKER_OAUTH')),
+  broker_session_id UUID REFERENCES broker_oauth_sessions(id),
+  symbol VARCHAR(24) NOT NULL,
+  isin VARCHAR(12) NOT NULL,
+  exchange VARCHAR(8) NOT NULL CHECK (exchange IN ('NSE', 'BSE')),
+  side VARCHAR(8) NOT NULL CHECK (side IN ('BUY', 'SELL')),
+  segment VARCHAR(8) NOT NULL CHECK (segment IN ('CNC', 'MIS')),
+  order_type VARCHAR(12) NOT NULL CHECK (order_type IN ('MARKET', 'LIMIT')),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  entry_price NUMERIC(12, 2) NOT NULL CHECK (entry_price > 0),
+  stop_loss NUMERIC(12, 2) NOT NULL CHECK (stop_loss > 0),
+  target_price NUMERIC(12, 2) CHECK (target_price IS NULL OR target_price > 0),
+  turnover NUMERIC(16, 2) NOT NULL CHECK (turnover > 0),
+  statutory_charges NUMERIC(12, 2) NOT NULL CHECK (statutory_charges >= 0),
+  net_order_amount NUMERIC(16, 2) NOT NULL CHECK (net_order_amount > 0),
+  status VARCHAR(32) NOT NULL
+    CHECK (status IN ('PAPER_EXECUTED', 'SENT_TO_BROKER_API', 'CANCELLED', 'REJECTED')),
+  broker_order_ref VARCHAR(64),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_mandatory_sl_direction CHECK (
+    (side = 'BUY' AND stop_loss < entry_price) OR
+    (side = 'SELL' AND stop_loss > entry_price)
+  ),
+  CONSTRAINT chk_live_requires_oauth CHECK (
+    execution_mode = 'PAPER_SANDBOX' OR broker_session_id IS NOT NULL
+  )
+);
+
+CREATE TABLE audit_logs (
+  id BIGSERIAL PRIMARY KEY,
+  event_uuid UUID NOT NULL DEFAULT gen_random_uuid(),
+  actor_user_id UUID REFERENCES users(id),
+  actor_role VARCHAR(32) NOT NULL,
+  action VARCHAR(64) NOT NULL,
+  resource_type VARCHAR(48) NOT NULL,
+  resource_id VARCHAR(128),
+  execution_mode VARCHAR(24),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION prevent_audit_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'TRADESTEP COMPLIANCE VIOLATION: audit_logs is append-only; % is prohibited.', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_audit_logs_immutable
+  BEFORE UPDATE OR DELETE ON audit_logs
+  FOR EACH ROW
+  EXECUTE FUNCTION prevent_audit_mutation();`
+      },
+      route: {
+        filename: 'orders.route.ts',
+        title: 'Express Order Router (orders.route.ts)',
+        content: `import { Router, Request, Response } from 'express';
+import { Pool } from 'pg';
+
+const router = Router();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const LEVEL_CAPS: Record<number, number> = { 1: 200, 2: 500, 3: 3000, 4: 5000, 5: Number.MAX_SAFE_INTEGER };
+
+router.post('/api/v1/orders', async (req: Request, res: Response) => {
+  const idempotencyKey = req.header('Idempotency-Key');
+  const userId = (req as any).user?.id;
+  if (!idempotencyKey || !userId) return res.status(400).json({ error: 'Missing Idempotency-Key or auth.' });
+
+  const { symbol, isin, exchange, side, segment, orderType, quantity, entryPrice, stopLoss, targetPrice, executionMode } = req.body;
+  if (!stopLoss || stopLoss <= 0) return res.status(422).json({ error: 'MANDATORY_SL_REQUIRED' });
+  if (side === 'BUY' && stopLoss >= entryPrice) return res.status(422).json({ error: 'BUY requires SL < Entry' });
+  if (side === 'SELL' && stopLoss <= entryPrice) return res.status(422).json({ error: 'SELL requires SL > Entry' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const replay = await client.query('SELECT id, status FROM orders WHERE idempotency_key = $1', [idempotencyKey]);
+    if (replay.rowCount) { await client.query('COMMIT'); return res.status(200).json({ replayed: true, order: replay.rows[0] }); }
+
+    const userRes = await client.query('SELECT id, current_level, paper_margin_available FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const user = userRes.rows[0];
+    const turnover = Number((entryPrice * quantity).toFixed(2));
+
+    if (executionMode === 'LIVE_BROKER_OAUTH') {
+      const oauthRes = await client.query("SELECT id FROM broker_oauth_sessions WHERE user_id = $1 AND status = 'ACTIVE' AND expires_at > NOW() LIMIT 1", [userId]);
+      if (!oauthRes.rowCount) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'OAUTH_SESSION_REQUIRED' }); }
+      if (user.current_level <= 4 && turnover > LEVEL_CAPS[user.current_level]) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'LEVEL_EXPOSURE_CAP_EXCEEDED' });
+      }
+    }
+    // Insert order + append-only audit_logs inside transaction...
+    await client.query('COMMIT');
+    return res.status(201).json({ status: 'ACCEPTED' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({ error: (err as Error).message });
+  } finally {
+    client.release();
+  }
+});
+
+export default router;`
+      },
+      env: {
+        filename: '.env.example',
+        title: 'Environment Template (.env.example)',
+        content: `NODE_ENV=production
+PORT=8080
+CORS_ORIGIN=https://app.tradestep.in
+
+DATABASE_URL=postgresql://tradestep_app:REPLACE_SECRET@127.0.0.1:5432/tradestep_prod?sslmode=require
+REDIS_URL=redis://:REPLACE_SECRET@127.0.0.1:6379/0
+
+JWT_ACCESS_SECRET=REPLACE_WITH_64_CHAR_HEX
+MFA_TOTP_ISSUER=TRADESTEP
+
+OAUTH_TOKEN_ENCRYPTION_KEY=REPLACE_WITH_32_BYTE_BASE64
+ZERODHA_KITE_CLIENT_ID=
+UPSTOX_CLIENT_ID=
+DHAN_CLIENT_ID=
+ANGEL_SMARTAPI_CLIENT_ID=
+
+MARKET_DATA_WSS_URL=wss://stream.licensed-vendor.example/v2/nse-bse
+MARKET_DATA_API_KEY=
+
+AI_STRICT_NO_TIPS_GUARD=true
+AI_EDUCATIONAL_ONLY_MODE=true`
+      }
+    };
+
+    // =========================================================================
+    // 2. QUANTITATIVE INDICATORS & STATUTORY CHARGES MATH
+    // =========================================================================
+    function round2(n) {
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function snapTick(price, tick = 0.05) {
+      return round2(Math.round(price / tick) * tick);
+    }
+
+    function formatINR(num, decimals = 2) {
+      if (num === null || num === undefined || Number.isNaN(num)) return '--';
+      return '₹' + Number(num).toLocaleString('en-IN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    }
+
+    function calculateEMA(closes, period) {
+      const result = new Array(closes.length).fill(null);
+      if (closes.length === 0) return result;
+      const k = 2 / (period + 1);
+      if (closes.length >= period) {
+        let sum = 0;
+        for (let i = 0; i < period; i++) sum += closes[i];
+        let ema = sum / period;
+        result[period - 1] = ema;
+        for (let i = period; i < closes.length; i++) {
+          ema = closes[i] * k + ema * (1 - k);
+          result[i] = ema;
+        }
+      } else {
+        let ema = closes[0];
+        result[0] = ema;
+        for (let i = 1; i < closes.length; i++) {
+          ema = closes[i] * k + ema * (1 - k);
+          result[i] = ema;
+        }
+      }
+      return result;
+    }
+
+    function calculateVWAP(candles) {
+      const result = [];
+      let cumPV = 0;
+      let cumV = 0;
+      for (let i = 0; i < candles.length; i++) {
+        const tp = (candles[i].h + candles[i].l + candles[i].c) / 3;
+        const vol = candles[i].v || 1;
+        cumPV += tp * vol;
+        cumV += vol;
+        result.push(cumV > 0 ? cumPV / cumV : tp);
+      }
+      return result;
+    }
+
+    function calculateRSI(closes, period = 14) {
+      const result = new Array(closes.length).fill(null);
+      if (closes.length <= period) return result;
+      let gainSum = 0;
+      let lossSum = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gainSum += diff;
+        else lossSum += Math.abs(diff);
+      }
+      let avgGain = gainSum / period;
+      let avgLoss = lossSum / period;
+      result[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+
+      for (let i = period + 1; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        const gain = diff > 0 ? diff : 0;
+        const loss = diff < 0 ? Math.abs(diff) : 0;
+        avgGain = (avgGain * (period - 1) + gain) / period;
+        avgLoss = (avgLoss * (period - 1) + loss) / period;
+        result[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      }
+      return result;
+    }
+
+    function calculateStatutoryCharges(price, quantity, side, segment, exchange) {
+      const turnover = round2(price * quantity);
+      const brokerage = segment === 'CNC' ? 0 : Math.min(20, round2(turnover * 0.0003));
+      const stt = segment === 'CNC'
+        ? round2(turnover * 0.001)
+        : side === 'SELL' ? round2(turnover * 0.00025) : 0;
+      const exchRate = exchange === 'NSE' ? 0.0000297 : 0.0000375;
+      const exchTxn = round2(turnover * exchRate);
+      const sebiFee = round2(turnover * 0.000001);
+      const stampDuty = side === 'BUY'
+        ? round2(turnover * (segment === 'CNC' ? 0.00015 : 0.00003))
+        : 0;
+      const gst = round2((brokerage + exchTxn + sebiFee) * 0.18);
+      const totalCharges = round2(brokerage + stt + exchTxn + sebiFee + stampDuty + gst);
+      const netOrderAmount = side === 'BUY' ? round2(turnover + totalCharges) : round2(turnover - totalCharges);
+      return { turnover, brokerage, stt, exchTxn, sebiFee, stampDuty, gst, totalCharges, netOrderAmount };
+    }
+
+    // =========================================================================
+    // 3. CANDLE & ORDER BOOK GENERATORS
+    // =========================================================================
+    function generateInitialCandles(basePrice, count, tfMinutes) {
+      const candles = [];
+      let price = basePrice * (0.985 + Math.random() * 0.02);
+      const now = Date.now();
+      const stepMs = tfMinutes * 60 * 1000;
+      for (let i = count - 1; i >= 0; i--) {
+        const volFactor = tfMinutes >= 60 ? 0.012 : tfMinutes >= 15 ? 0.006 : 0.003;
+        const drift = (Math.random() - 0.485) * basePrice * volFactor;
+        const o = snapTick(price);
+        const c = snapTick(Math.max(5, o + drift));
+        const wickUp = Math.random() * basePrice * volFactor * 0.6;
+        const wickDown = Math.random() * basePrice * volFactor * 0.6;
+        const h = snapTick(Math.max(o, c) + wickUp);
+        const l = snapTick(Math.max(1, Math.min(o, c) - wickDown));
+        const v = Math.floor(1500 + Math.random() * 18000);
+        const ts = new Date(now - i * stepMs);
+        const label = tfMinutes >= 1440
+          ? ts.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+          : ts.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+        candles.push({ t: label, o, h, l, c, v });
+        price = c;
+      }
+      return candles;
+    }
+
+    function buildStockUniverse() {
+      return STOCK_SEEDS.map((s) => {
+        const candles1m = generateInitialCandles(s.base, 64, 1);
+        const candles5m = generateInitialCandles(s.base, 64, 5);
+        const candles15m = generateInitialCandles(s.base, 64, 15);
+        const candles1H = generateInitialCandles(s.base, 64, 60);
+        const candles1D = generateInitialCandles(s.base, 64, 1440);
+        const lastC = candles5m[candles5m.length - 1].c;
+        return {
+          ...s,
+          tickSize: 0.05,
+          lotSize: 1,
+          prevClose: s.base,
+          ltp: lastC,
+          tickDir: lastC >= s.base ? 'up' : 'down',
+          flash: '',
+          candlesByTf: {
+            '1m': candles1m,
+            '5m': candles5m,
+            '15m': candles15m,
+            '1H': candles1H,
+            '1D': candles1D,
+          },
+        };
+      });
+    }
+
+    function buildIndexUniverse() {
+      return INDEX_SEEDS.map((idx) => {
+        const history = [];
+        let p = idx.prevClose;
+        for (let i = 0; i < 23; i++) {
+          p = round2(p + (Math.random() - 0.47) * idx.prevClose * 0.0012);
+          history.push(p);
+        }
+        history.push(idx.ltp);
+        return {
+          ...idx,
+          open: round2(idx.prevClose * 1.001),
+          high: round2(Math.max(...history)),
+          low: round2(Math.min(...history)),
+          tickDir: idx.ltp >= idx.prevClose ? 'up' : 'down',
+          history,
+        };
+      });
+    }
+
+    function generateL2Depth(ltp, tickSize = 0.05) {
+      const spreadStep = ltp > 2000 ? 4 * tickSize : ltp > 500 ? 2 * tickSize : tickSize;
+      const bids = [];
+      const asks = [];
+      for (let i = 0; i < 5; i++) {
+        bids.push({
+          price: snapTick(ltp - spreadStep * (i + 1), tickSize),
+          qty: Math.floor(120 + Math.random() * 1400 * (1 + i * 0.25)),
+        });
+        asks.push({
+          price: snapTick(ltp + spreadStep * (i + 1), tickSize),
+          qty: Math.floor(120 + Math.random() * 1400 * (1 + i * 0.25)),
+        });
+      }
+      const totalBidQty = bids.reduce((a, b) => a + b.qty, 0);
+      const totalAskQty = asks.reduce((a, b) => a + b.qty, 0);
+      const spread = round2(asks[0].price - bids[0].price);
+      return { bids, asks, totalBidQty, totalAskQty, spread };
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      activeTab: 'terminal',
+      streamSource: 'SANDBOX_STREAM', // SANDBOX_STREAM | AUTHORIZED_LIVE_STREAM | DISCONNECTED
+      ticksPaused: false,
+      tickSpeedMs: 1200,
+      wssEndpoint: 'wss://stream.licensed-vendor.example/v2/nse-bse',
+      wssToken: '',
+      indices: buildIndexUniverse(),
+      stocks: buildStockUniverse(),
+      selectedSymbol: 'RELIANCE',
+      watchlistQuery: '',
+      chartConfig: {
+        timeframe: '5m',
+        style: 'candles',
+        ema20: true,
+        ema50: false,
+        vwap: true,
+        rsi14: true,
+      },
+      crosshairIdx: null,
+      crosshairPrice: null,
+      orderForm: {
+        mode: 'PAPER_SANDBOX',
+        side: 'BUY',
+        segment: 'CNC',
+        orderType: 'MARKET',
+        quantity: 1,
+        limitPrice: '',
+        stopLoss: '',
+        targetPrice: '',
+        maxRiskInr: 200,
+      },
+      orders: [],
+      userProgress: {
+        accountId: 'USR-TS-88412',
+        mfaActive: true,
+        currentLevel: 1,
+        paperMarginAvailable: 100000.0,
+        disciplinedSlTrades: 0,
+        completedModules: [],
+        quizScores: {},
+        videoProgressSecByModule: {},
+        riskCertPassed: false,
+        riskCertScore: null,
+      },
+      oauthSessions: {
+        zerodha: false,
+        upstox: false,
+        dhan: false,
+        angel: false,
+      },
+      academy: {
+        activeModuleId: 1,
+        playing: false,
+        speed: 1,
+        ccOn: true,
+        voiceOn: true,
+        isSpeaking: false,
+        labRisk: 200,
+        labSlPct: 2,
+        quizAnswers: {},
+        quizMessage: null,
+      },
+      certAnswers: {},
+      certFeedback: null,
+      workshops: [
+        { id: 'w1', title: 'Price Action & Disciplined Stop-Loss Lab', mentor: 'Arjun Deshmukh, CFA', schedule: 'Wed 19:30 IST', levelFocus: 'Levels 1–2', seatsLeft: 14, booked: false },
+        { id: 'w2', title: 'NSE/BSE Order Flow, VWAP & Position Sizing', mentor: 'Meera Iyer', schedule: 'Fri 20:00 IST', levelFocus: 'Levels 2–4', seatsLeft: 9, booked: false },
+        { id: 'w3', title: 'Statutory Cost Optimization & Risk Playbooks', mentor: 'Rohan Kulkarni', schedule: 'Sun 11:00 IST', levelFocus: 'Levels 3–5', seatsLeft: 18, booked: false },
+      ],
+      aiThinking: false,
+      aiMessages: [
+        {
+          role: 'assistant',
+          text: 'Hi! I am your interactive TRADESTEP Educational AI. I can inspect your live chart indicators (EMA20/VWAP/RSI), calculate exact CNC/MIS statutory charges, size your position from your Stop-Loss, and guide you to Level 5—while strictly blocking stock tips.',
+          actions: [
+            { label: 'Review My Live Setup', cmd: "sendAiPrompt('Review my current live chart and order setup')" },
+            { label: 'How to Unlock Next Level?', cmd: "sendAiPrompt('What do I need to unlock the next level?')" },
+          ],
+          time: nowTime(),
+        },
+      ],
+      tickets: [
+        {
+          id: 'TKT-1042',
+          subject: 'Verify Zerodha OAuth 2.0 scope permissions',
+          category: 'BROKER_OAUTH',
+          description: 'Confirmed only orders:write and holdings:read are requested with zero PIN/OTP storage.',
+          status: 'RESOLVED',
+          createdAt: 'Today, 09:42 IST',
+        },
+      ],
+      rbacRole: 'REGISTERED_USER',
+      auditLogs: [
+        { id: 'AUD-0001', time: nowTime(), role: 'REGISTERED_USER', action: 'SESSION_INIT', detail: 'Authenticated USR-TS-88412 with TOTP MFA active.', mode: 'PAPER_SANDBOX' },
+      ],
+      beginnerMode: true,
+      showLaymanBanner: true,
+      auth: {
+        signedIn: false,
+        provider: null,
+        name: 'Guest Learner',
+        email: '',
+      },
+      blueprintTab: 'schema',
+      modals: { stream: false, oauth: false, auth: false },
+      toast: null,
+      tickTimer: null,
+      lessonTimer: null,
+    };
+
+    // Initialize default SL/TP for RELIANCE
+    syncDefaultSlTp();
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    }
+
+    function getSelectedStock() {
+      return state.stocks.find((s) => s.symbol === state.selectedSymbol) || state.stocks[0];
+    }
+
+    function hasActiveOAuth() {
+      return Object.values(state.oauthSessions).some(Boolean);
+    }
+
+    function addAuditLog(action, detail, mode = state.orderForm.mode) {
+      const nextId = 'AUD-' + String(state.auditLogs.length + 1).padStart(4, '0');
+      state.auditLogs.unshift({
+        id: nextId,
+        time: nowTime(),
+        role: state.rbacRole,
+        action,
+        detail,
+        mode,
+      });
+    }
+
+    function showToast(type, message) {
+      state.toast = { type, message };
+      renderToast();
+      clearTimeout(window.__toastTimeout);
+      window.__toastTimeout = setTimeout(() => {
+        state.toast = null;
+        renderToast();
+      }, 4200);
+    }
+
+    function syncDefaultSlTp() {
+      const stock = getSelectedStock();
+      const entry = stock.ltp;
+      if (state.orderForm.side === 'BUY') {
+        state.orderForm.stopLoss = snapTick(entry * 0.985).toFixed(2);
+        state.orderForm.targetPrice = snapTick(entry * 1.03).toFixed(2);
+      } else {
+        state.orderForm.stopLoss = snapTick(entry * 1.015).toFixed(2);
+        state.orderForm.targetPrice = snapTick(entry * 0.97).toFixed(2);
+      }
+      state.orderForm.limitPrice = entry.toFixed(2);
+    }
+
+    function evaluateLevelProgression() {
+      const completedCount = state.userProgress.completedModules.length;
+      const scores = Object.values(state.userProgress.quizScores);
+      const quizAvg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+      const slTrades = state.userProgress.disciplinedSlTrades;
+      const certOk = state.userProgress.riskCertPassed;
+
+      let unlocked = 1;
+      for (const def of LEVEL_DEFINITIONS) {
+        if (
+          completedCount >= def.reqModules &&
+          quizAvg >= def.minQuizAvg &&
+          slTrades >= def.minSlTrades &&
+          (!def.reqCert || certOk)
+        ) {
+          unlocked = def.level;
+        }
+      }
+      if (unlocked > state.userProgress.currentLevel) {
+        state.userProgress.currentLevel = unlocked;
+        addAuditLog('LEVEL_UNLOCKED', `Unlocked Level ${unlocked} (${LEVEL_DEFINITIONS[unlocked - 1].title}) via curriculum & SL discipline.`, 'SYSTEM');
+        showToast('success', `Level ${unlocked} unlocked: ${LEVEL_DEFINITIONS[unlocked - 1].title}`);
+      }
+    }
+
+    // =========================================================================
+    // 5. MARKET DATA TICK LOOP
+    // =========================================================================
+    function stepMarketTicks() {
+      if (state.streamSource === 'DISCONNECTED' || state.ticksPaused) return;
+
+      // Update 6 Indices
+      state.indices.forEach((idx) => {
+        const delta = (Math.random() - 0.49) * idx.ltp * 0.00045;
+        const nextLtp = round2(idx.ltp + delta);
+        idx.tickDir = nextLtp >= idx.ltp ? 'up' : 'down';
+        idx.ltp = nextLtp;
+        idx.high = Math.max(idx.high, nextLtp);
+        idx.low = Math.min(idx.low, nextLtp);
+        idx.history.push(nextLtp);
+        if (idx.history.length > 24) idx.history.shift();
+      });
+
+      // Update 12 Stocks
+      state.stocks.forEach((st) => {
+        const delta = (Math.random() - 0.49) * st.ltp * 0.0018;
+        const nextLtp = snapTick(Math.max(5, st.ltp + delta), st.tickSize);
+        if (nextLtp > st.ltp) {
+          st.tickDir = 'up';
+          st.flash = 'tick-flash-up';
+        } else if (nextLtp < st.ltp) {
+          st.tickDir = 'down';
+          st.flash = 'tick-flash-down';
+        } else {
+          st.flash = '';
+        }
+        st.ltp = nextLtp;
+
+        Object.keys(st.candlesByTf).forEach((tf) => {
+          const arr = st.candlesByTf[tf];
+          const last = arr[arr.length - 1];
+          last.c = nextLtp;
+          last.h = Math.max(last.h, nextLtp);
+          last.l = Math.min(last.l, nextLtp);
+          last.v += Math.floor(80 + Math.random() * 450);
+
+          // Occasionally roll a new candle
+          if (Math.random() < (tf === '1m' ? 0.22 : tf === '5m' ? 0.1 : 0.04)) {
+            const ts = new Date();
+            const label = tf === '1D'
+              ? ts.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+              : ts.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+            arr.push({ t: label, o: nextLtp, h: nextLtp, l: nextLtp, c: nextLtp, v: Math.floor(200 + Math.random() * 800) });
+            if (arr.length > 80) arr.shift();
+          }
+        });
+      });
+
+      if (state.activeTab === 'terminal') {
+        updateTerminalLiveDOM();
+      } else {
+        updateHeaderTickerDOM();
+      }
+    }
+
+    function restartTickTimer() {
+      if (state.tickTimer) clearInterval(state.tickTimer);
+      state.tickTimer = setInterval(stepMarketTicks, state.tickSpeedMs);
+    }
+
+    // =========================================================================
+    // 6. HIGH-DPI HTML5 CANVAS CHARTING ENGINE (ExnessLiveChart)
+    // =========================================================================
+    function drawExnessChart() {
+      const canvas = document.getElementById('exness-chart-canvas');
+      if (!canvas) return;
+      const container = canvas.parentElement;
+      const rect = container.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+
+      // Clear background
+      ctx.fillStyle = '#070B14';
+      ctx.fillRect(0, 0, W, H);
+
+      if (state.streamSource === 'DISCONNECTED') return;
+
+      const stock = getSelectedStock();
+      const candles = stock.candlesByTf[state.chartConfig.timeframe] || [];
+      if (!candles.length) return;
+
+      const padLeft = 10;
+      const padRight = 68;
+      const padTop = 14;
+      const rsiHeight = state.chartConfig.rsi14 ? 88 : 0;
+      const padBottom = 24;
+      const mainH = Math.max(120, H - padTop - padBottom - rsiHeight - (rsiHeight ? 10 : 0));
+      const chartW = Math.max(100, W - padLeft - padRight);
+
+      const closes = candles.map((c) => c.c);
+      const ema20 = state.chartConfig.ema20 ? calculateEMA(closes, 20) : [];
+      const ema50 = state.chartConfig.ema50 ? calculateEMA(closes, 50) : [];
+      const vwap = state.chartConfig.vwap ? calculateVWAP(candles) : [];
+      const rsi14 = state.chartConfig.rsi14 ? calculateRSI(closes, 14) : [];
+
+      let minP = Infinity;
+      let maxP = -Infinity;
+      candles.forEach((c, i) => {
+        minP = Math.min(minP, c.l);
+        maxP = Math.max(maxP, c.h);
+        if (ema20[i] != null) { minP = Math.min(minP, ema20[i]); maxP = Math.max(maxP, ema20[i]); }
+        if (ema50[i] != null) { minP = Math.min(minP, ema50[i]); maxP = Math.max(maxP, ema50[i]); }
+        if (vwap[i] != null) { minP = Math.min(minP, vwap[i]); maxP = Math.max(maxP, vwap[i]); }
+      });
+
+      const ltp = stock.ltp;
+      const entryP = state.orderForm.orderType === 'LIMIT' ? (parseFloat(state.orderForm.limitPrice) || ltp) : ltp;
+      const slP = parseFloat(state.orderForm.stopLoss);
+      const tpP = parseFloat(state.orderForm.targetPrice);
+
+      const within25Pct = (p) => Number.isFinite(p) && p > 0 && Math.abs(p - ltp) / ltp <= 0.25;
+      if (within25Pct(entryP)) { minP = Math.min(minP, entryP); maxP = Math.max(maxP, entryP); }
+      if (within25Pct(slP)) { minP = Math.min(minP, slP); maxP = Math.max(maxP, slP); }
+      if (within25Pct(tpP)) { minP = Math.min(minP, tpP); maxP = Math.max(maxP, tpP); }
+
+      const span = Math.max(0.5, maxP - minP);
+      minP -= span * 0.08;
+      maxP += span * 0.08;
+
+      const yOf = (p) => padTop + ((maxP - p) / (maxP - minP)) * mainH;
+      const priceOfY = (y) => maxP - ((y - padTop) / mainH) * (maxP - minP);
+      const slotW = chartW / candles.length;
+      const xOf = (i) => padLeft + i * slotW + slotW / 2;
+
+      // Grid lines
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 5; g++) {
+        const y = padTop + (mainH / 5) * g;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(W - padRight, y);
+        ctx.stroke();
+
+        const pLabel = priceOfY(y).toFixed(2);
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(pLabel, W - padRight + 6, y + 3);
+      }
+
+      // Volume Histogram (bottom 18% of mainH)
+      const maxVol = Math.max(...candles.map((c) => c.v), 1);
+      const volMaxH = mainH * 0.18;
+      candles.forEach((c, i) => {
+        const vh = (c.v / maxVol) * volMaxH;
+        const x = padLeft + i * slotW;
+        const bw = Math.max(2, slotW * 0.65);
+        ctx.fillStyle = c.c >= c.o ? 'rgba(16, 185, 129, 0.22)' : 'rgba(239, 68, 68, 0.22)';
+        ctx.fillRect(x + (slotW - bw) / 2, padTop + mainH - vh, bw, vh);
+      });
+
+      // Candlesticks or Line
+      if (state.chartConfig.style === 'candles') {
+        const bodyW = Math.max(2, Math.min(10, slotW * 0.64));
+        candles.forEach((c, i) => {
+          const x = xOf(i);
+          const up = c.c >= c.o;
+          const color = up ? '#10B981' : '#EF4444';
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 1;
+
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(c.h));
+          ctx.lineTo(x, yOf(c.l));
+          ctx.stroke();
+
+          const yO = yOf(c.o);
+          const yC = yOf(c.c);
+          const top = Math.min(yO, yC);
+          const h = Math.max(1.5, Math.abs(yC - yO));
+          ctx.fillRect(x - bodyW / 2, top, bodyW, h);
+        });
+      } else {
+        ctx.beginPath();
+        candles.forEach((c, i) => {
+          const x = xOf(i);
+          const y = yOf(c.c);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const grad = ctx.createLinearGradient(0, padTop, 0, padTop + mainH);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+        ctx.lineTo(xOf(candles.length - 1), padTop + mainH);
+        ctx.lineTo(xOf(0), padTop + mainH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      // Overlay helper
+      const drawOverlayLine = (series, color) => {
+        ctx.beginPath();
+        let started = false;
+        series.forEach((val, i) => {
+          if (val == null) return;
+          const x = xOf(i);
+          const y = yOf(val);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      };
+
+      if (state.chartConfig.ema20) drawOverlayLine(ema20, '#38BDF8');
+      if (state.chartConfig.ema50) drawOverlayLine(ema50, '#F59E0B');
+      if (state.chartConfig.vwap) drawOverlayLine(vwap, '#A78BFA');
+
+      // Planned Trade Lines (ENT, SL, TP)
+      const drawPriceTagLine = (price, label, color, dashed = true) => {
+        if (!within25Pct(price)) return;
+        const y = yOf(price);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        if (dashed) ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(W - padRight, y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = color;
+        ctx.fillRect(W - padRight + 2, y - 9, padRight - 4, 18);
+        ctx.fillStyle = '#060911';
+        ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${label} ${price.toFixed(1)}`, W - padRight + 5, y + 3);
+      };
+
+      drawPriceTagLine(entryP, 'ENT', '#38BDF8', true);
+      drawPriceTagLine(slP, 'SL', '#F59E0B', true);
+      drawPriceTagLine(tpP, 'TP', '#10B981', true);
+
+      // Live LTP Line + Pulsing Dot + Right-Axis Tag
+      const ltpColor = stock.ltp >= stock.prevClose ? '#10B981' : '#EF4444';
+      const yLtp = yOf(stock.ltp);
+      ctx.save();
+      ctx.strokeStyle = ltpColor;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, yLtp);
+      ctx.lineTo(W - padRight, yLtp);
+      ctx.stroke();
+      ctx.restore();
+
+      const lastX = xOf(candles.length - 1);
+      ctx.beginPath();
+      ctx.arc(lastX, yLtp, 5, 0, Math.PI * 2);
+      ctx.fillStyle = ltpColor === '#10B981' ? 'rgba(16,185,129,0.28)' : 'rgba(239,68,68,0.28)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(lastX, yLtp, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = ltpColor;
+      ctx.fill();
+
+      ctx.fillStyle = ltpColor;
+      ctx.fillRect(W - padRight + 2, yLtp - 9, padRight - 4, 18);
+      ctx.fillStyle = '#060911';
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(stock.ltp.toFixed(2), W - padRight + 5, yLtp + 3.5);
+
+      // RSI (14) Sub-Pane
+      if (state.chartConfig.rsi14) {
+        const rsiTop = padTop + mainH + 10;
+        ctx.strokeStyle = '#1F2937';
+        ctx.strokeRect(padLeft, rsiTop, chartW, rsiHeight);
+
+        const yRsi = (val) => rsiTop + ((100 - val) / 100) * rsiHeight;
+
+        [70, 30].forEach((lvl) => {
+          const y = yRsi(lvl);
+          ctx.save();
+          ctx.strokeStyle = '#374151';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(W - padRight, y);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#6B7280';
+          ctx.font = '9px "JetBrains Mono", monospace';
+          ctx.fillText(String(lvl), W - padRight + 6, y + 3);
+        });
+
+        ctx.beginPath();
+        let started = false;
+        rsi14.forEach((v, i) => {
+          if (v == null) return;
+          const x = xOf(i);
+          const y = yRsi(v);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = '#E879F9';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const lastRsi = rsi14[rsi14.length - 1];
+        ctx.fillStyle = '#E879F9';
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.fillText(`RSI(14): ${lastRsi != null ? lastRsi.toFixed(1) : '--'}`, padLeft + 6, rsiTop + 12);
+      }
+
+      // Time axis labels
+      ctx.fillStyle = '#6B7280';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      const stepLabel = Math.max(1, Math.floor(candles.length / 6));
+      for (let i = 0; i < candles.length; i += stepLabel) {
+        ctx.fillText(candles[i].t, xOf(i), H - 7);
+      }
+
+      // Crosshair
+      if (state.crosshairIdx !== null && candles[state.crosshairIdx]) {
+        const cx = xOf(state.crosshairIdx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(156, 163, 175, 0.5)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx, padTop);
+        ctx.lineTo(cx, H - padBottom);
+        ctx.stroke();
+
+        if (state.crosshairPrice !== null && state.crosshairPrice >= minP && state.crosshairPrice <= maxP) {
+          const cy = yOf(state.crosshairPrice);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, cy);
+          ctx.lineTo(W - padRight, cy);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = '#374151';
+          ctx.fillRect(W - padRight + 2, cy - 9, padRight - 4, 18);
+          ctx.fillStyle = '#F9FAFB';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(state.crosshairPrice.toFixed(2), W - padRight + 5, cy + 3);
+        } else {
+          ctx.restore();
+        }
+      }
+
+      updateChartHUD(candles, ema20, ema50, vwap);
+    }
+
+    function updateChartHUD(candles, ema20, ema50, vwap) {
+      const hud = document.getElementById('chart-hud-bar');
+      if (!hud || !candles.length) return;
+      const idx = state.crosshairIdx !== null && candles[state.crosshairIdx] ? state.crosshairIdx : candles.length - 1;
+      const c = candles[idx];
+      const e20 = ema20[idx];
+      const e50 = ema50[idx];
+      const vw = vwap[idx];
+
+      hud.innerHTML = `
+        <span class="text-gray-400">T: <span class="text-gray-200">${c.t}</span></span>
+        <span>O: <span class="text-gray-100">${c.o.toFixed(2)}</span></span>
+        <span>H: <span class="text-emerald-400">${c.h.toFixed(2)}</span></span>
+        <span>L: <span class="text-rose-400">${c.l.toFixed(2)}</span></span>
+        <span>C: <span class="${c.c >= c.o ? 'text-emerald-400' : 'text-rose-400'}">${c.c.toFixed(2)}</span></span>
+        <span>Vol: <span class="text-gray-300">${c.v.toLocaleString('en-IN')}</span></span>
+        ${state.chartConfig.ema20 && e20 != null ? `<span class="text-sky-400">EMA20: ${e20.toFixed(2)}</span>` : ''}
+        ${state.chartConfig.ema50 && e50 != null ? `<span class="text-amber-400">EMA50: ${e50.toFixed(2)}</span>` : ''}
+        ${state.chartConfig.vwap && vw != null ? `<span class="text-violet-400">VWAP: ${vw.toFixed(2)}</span>` : ''}
+      `;
+    }
+
+    // =========================================================================
+    // 7. ORDER EXECUTION, POSITION SIZER & ACTIONS
+    // =========================================================================
+    function handleAutoSize() {
+      const stock = getSelectedStock();
+      const entry = state.orderForm.orderType === 'LIMIT'
+        ? (parseFloat(state.orderForm.limitPrice) || stock.ltp)
+        : stock.ltp;
+      const sl = parseFloat(state.orderForm.stopLoss);
+      const maxRisk = Math.max(10, Number(state.orderForm.maxRiskInr) || 200);
+      const dist = Math.abs(entry - sl);
+      if (!sl || dist <= 0.001) {
+        showToast('error', 'Enter a valid Stop-Loss away from Entry before Auto-Sizing.');
+        return;
+      }
+      const qty = Math.max(1, Math.floor(maxRisk / dist));
+      state.orderForm.quantity = qty;
+      renderApp();
+    }
+
+    function submitOrder() {
+      if (state.streamSource === 'DISCONNECTED') {
+        addAuditLog('ORDER_REJECTED', 'Order rejected: market data stream is DISCONNECTED.');
+        showToast('error', 'Cannot place order while Market Data Stream is DISCONNECTED.');
+        renderApp();
+        return;
+      }
+
+      const stock = getSelectedStock();
+      const entry = state.orderForm.orderType === 'LIMIT'
+        ? parseFloat(state.orderForm.limitPrice)
+        : stock.ltp;
+      const sl = parseFloat(state.orderForm.stopLoss);
+      const tp = state.orderForm.targetPrice ? parseFloat(state.orderForm.targetPrice) : null;
+      const qty = Math.max(1, parseInt(state.orderForm.quantity, 10) || 1);
+
+      if (!entry || entry <= 0) {
+        showToast('error', 'Valid Entry Price is required.');
+        return;
+      }
+      if (!sl || sl <= 0) {
+        addAuditLog('ORDER_BLOCKED_NO_SL', `Blocked ${state.orderForm.side} ${stock.symbol}: missing Stop-Loss.`);
+        showToast('error', 'Mandatory Stop-Loss required on every TRADESTEP order.');
+        renderApp();
+        return;
+      }
+      if (state.orderForm.side === 'BUY' && sl >= entry) {
+        addAuditLog('ORDER_BLOCKED_SL_DIR', `Blocked BUY ${stock.symbol}: SL (${sl}) >= Entry (${entry}).`);
+        showToast('error', 'Invalid Stop-Loss: BUY order requires Stop-Loss strictly below Entry Price.');
+        renderApp();
+        return;
+      }
+      if (state.orderForm.side === 'SELL' && sl <= entry) {
+        addAuditLog('ORDER_BLOCKED_SL_DIR', `Blocked SELL ${stock.symbol}: SL (${sl}) <= Entry (${entry}).`);
+        showToast('error', 'Invalid Stop-Loss: SELL order requires Stop-Loss strictly above Entry Price.');
+        renderApp();
+        return;
+      }
+
+      const charges = calculateStatutoryCharges(entry, qty, state.orderForm.side, state.orderForm.segment, stock.exchange);
+      const mode = state.orderForm.mode;
+
+      if (mode === 'LIVE_BROKER_OAUTH') {
+        if (!hasActiveOAuth()) {
+          addAuditLog('ORDER_BLOCKED_NO_OAUTH', `Blocked LIVE order on ${stock.symbol}: no active Broker OAuth 2.0 session.`);
+          showToast('error', 'Connect a Broker OAuth 2.0 session before routing live orders.');
+          state.modals.oauth = true;
+          renderApp();
+          return;
+        }
+        const lvlDef = LEVEL_DEFINITIONS[state.userProgress.currentLevel - 1];
+        if (state.userProgress.currentLevel <= 4 && charges.turnover > lvlDef.maxSuggestedExposureInr) {
+          addAuditLog('ORDER_BLOCKED_LEVEL_CAP', `Blocked LIVE ${stock.symbol}: turnover ${formatINR(charges.turnover)} exceeds Level ${lvlDef.level} cap (${formatINR(lvlDef.maxSuggestedExposureInr)}).`);
+          showToast('error', `Level ${lvlDef.level} Live Exposure Cap (${formatINR(lvlDef.maxSuggestedExposureInr)}) exceeded.`);
+          renderApp();
+          return;
+        }
+      } else {
+        if (charges.netOrderAmount > state.userProgress.paperMarginAvailable) {
+          addAuditLog('ORDER_BLOCKED_MARGIN', `Blocked PAPER ${stock.symbol}: insufficient Virtual Practice Margin.`);
+          showToast('error', 'Insufficient Virtual Practice Margin for this order.');
+          renderApp();
+          return;
+        }
+        state.userProgress.paperMarginAvailable = round2(state.userProgress.paperMarginAvailable - charges.netOrderAmount);
+        state.userProgress.disciplinedSlTrades += 1;
+      }
+
+      const slDist = Math.abs(entry - sl);
+      const rr = tp ? (Math.abs(tp - entry) / slDist).toFixed(2) : 'N/A';
+      const status = mode === 'PAPER_SANDBOX' ? 'PAPER_EXECUTED' : 'SENT_TO_BROKER_API';
+      const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+
+      state.orders.unshift({
+        id: orderId,
+        time: nowTime(),
+        symbol: stock.symbol,
+        isin: stock.isin,
+        exchange: stock.exchange,
+        side: state.orderForm.side,
+        segment: state.orderForm.segment,
+        orderType: state.orderForm.orderType,
+        quantity: qty,
+        entryPrice: entry,
+        stopLoss: sl,
+        targetPrice: tp,
+        rr: rr === 'N/A' ? 'N/A' : `1:${rr}`,
+        statutoryCharges: charges.totalCharges,
+        netOrderAmount: charges.netOrderAmount,
+        mode,
+        status,
+      });
+
+      addAuditLog(`ORDER_${status}`, `${orderId}: ${state.orderForm.side} ${qty} ${stock.symbol} @ ${formatINR(entry)} | SL ${formatINR(sl)} | Charges ${formatINR(charges.totalCharges)}`, mode);
+      evaluateLevelProgression();
+      showToast('success', `${status}: ${state.orderForm.side} ${qty} ${stock.symbol} with SL ${formatINR(sl)}`);
+      renderApp();
+    }
+
+    function cancelOrder(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord || ord.status === 'CANCELLED') return;
+      ord.status = 'CANCELLED';
+      if (ord.mode === 'PAPER_SANDBOX') {
+        state.userProgress.paperMarginAvailable = round2(state.userProgress.paperMarginAvailable + ord.netOrderAmount);
+      }
+      addAuditLog('ORDER_CANCELLED', `Cancelled ${ord.id} (${ord.symbol}).`, ord.mode);
+      showToast('warn', `Order ${ord.id} cancelled.`);
+      renderApp();
+    }
+
+    // =========================================================================
+    // 8. ACADEMY PLAYER, QUIZZES, NOTES, CERT, AI & SUPPORT HANDLERS
+    // =========================================================================
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadModuleNotes(moduleId) {
+      const mod = LEARNING_MODULES.find((m) => m.id === moduleId);
+      if (!mod) return;
+      const md = `# TRADESTEP Academy — Module ${mod.id}: ${mod.title}
+Category: ${mod.category}
+Tagline: Learn. Practice. Trade. Grow.
+
+## Chapters & Key Takeaways
+${mod.chapters.map((c, idx) => `### ${idx + 1}. ${c.title} (${c.startSec}s)\n${c.caption}\n`).join('\n')}
+## Quiz Review Checklist
+${mod.quiz.map((q, idx) => `${idx + 1}. ${q.q}`).join('\n')}
+`;
+      downloadTextFile(`TRADESTEP_Module_${mod.id}_Notes.md`, md);
+      addAuditLog('NOTES_DOWNLOADED', `Downloaded TRADESTEP_Module_${mod.id}_Notes.md`, 'SYSTEM');
+      showToast('success', `Downloaded TRADESTEP_Module_${mod.id}_Notes.md`);
+    }
+
+    function toggleLessonPlay() {
+      state.academy.playing = !state.academy.playing;
+      if (state.lessonTimer) clearInterval(state.lessonTimer);
+      if (!state.academy.playing && typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      if (state.academy.playing) {
+        const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+        const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+        const ch = [...mod.chapters].reverse().find((c) => sec >= c.startSec) || mod.chapters[0];
+        speakChapterCaption(ch.caption, `Module ${mod.id}: ${ch.title}`);
+        state.lessonTimer = setInterval(() => {
+          const mid = state.academy.activeModuleId;
+          const cur = state.userProgress.videoProgressSecByModule[mid] || 0;
+          const next = cur + state.academy.speed;
+          if (next >= 120) {
+            state.userProgress.videoProgressSecByModule[mid] = 120;
+            state.academy.playing = false;
+            clearInterval(state.lessonTimer);
+          } else {
+            state.userProgress.videoProgressSecByModule[mid] = next;
+          }
+          if (state.activeTab === 'academy') updateAcademyPlayerDOM();
+        }, 1000);
+      }
+      renderApp();
+    }
+
+    function submitModuleQuiz(moduleId) {
+      const mod = LEARNING_MODULES.find((m) => m.id === moduleId);
+      if (!mod) return;
+      let correctCount = 0;
+      mod.quiz.forEach((q, idx) => {
+        const key = `${moduleId}-${idx}`;
+        if (Number(state.academy.quizAnswers[key]) === q.correct) correctCount++;
+      });
+      const pct = Math.round((correctCount / mod.quiz.length) * 100);
+      state.userProgress.quizScores[moduleId] = pct;
+      if (pct >= 80 && !state.userProgress.completedModules.includes(moduleId)) {
+        state.userProgress.completedModules.push(moduleId);
+      }
+      state.academy.quizMessage = pct >= 80
+        ? `Passed (${pct}%). Module ${moduleId} marked complete!`
+        : `Scored ${pct}% (${correctCount}/3). Minimum 80% required to complete Module ${moduleId}.`;
+
+      addAuditLog('MODULE_QUIZ_GRADED', `Module ${moduleId} quiz scored ${pct}%.`, 'SYSTEM');
+      evaluateLevelProgression();
+      renderApp();
+    }
+
+    function submitRiskCert() {
+      let score = 0;
+      RISK_CERT_QUESTIONS.forEach((q) => {
+        if (Number(state.certAnswers[q.id]) === q.correct) score++;
+      });
+      const pct = Math.round((score / RISK_CERT_QUESTIONS.length) * 100);
+      state.userProgress.riskCertScore = pct;
+      state.userProgress.riskCertPassed = pct === 100;
+      state.certFeedback = pct === 100
+        ? 'CERTIFIED (100%): Risk Management Certification passed!'
+        : `Scored ${pct}% (${score}/5). 100% is strictly required for Level 5.`;
+
+      addAuditLog('RISK_CERT_ATTEMPT', `Risk Management Certification scored ${pct}%.`, 'SYSTEM');
+      evaluateLevelProgression();
+      renderApp();
+    }
+
+    function buildAiResponse(q) {
+      const lower = q.toLowerCase();
+      const tipPhrases = [
+        'which stock', 'buy now', 'sell now', 'should i buy', 'should i sell',
+        'stock tip', 'target price for', 'multibagger', 'guaranteed return',
+        'double my money', 'best stock to buy', 'call or put', 'sure shot', 'jackpot'
+      ];
+      const matched = tipPhrases.find((p) => lower.includes(p));
+      if (matched) {
+        addAuditLog('AI_GUARDRAIL_TRIGGERED', `Blocked tip-seeking prompt matching "${matched}".`, 'SYSTEM');
+        return {
+          role: 'guardrail',
+          text: `REGULATORY GUARDRAIL TRIGGERED (SEBI Compliance): TRADESTEP is an educational and guided execution platform. I cannot recommend which stock to buy or sell, issue stock tips, or promise target prices/guaranteed returns. Instead, let's practice risk-defined position sizing in Paper Sandbox.`,
+          actions: [
+            { label: 'Load Safe Practice Setup', cmd: "runQuickPracticePreset(); setActiveTab('terminal');" },
+            { label: 'Open Risk Module (Mod 9)', cmd: "selectAcademyModule(9); setActiveTab('academy');" },
+          ],
+        };
+      }
+
+      const stock = getSelectedStock();
+      const candles = stock.candlesByTf[state.chartConfig.timeframe] || [];
+      const closes = candles.map((c) => c.c);
+      const ema20Arr = calculateEMA(closes, 20);
+      const vwapArr = calculateVWAP(candles);
+      const rsiArr = calculateRSI(closes, 14);
+      const lastEma20 = ema20Arr[ema20Arr.length - 1];
+      const lastVwap = vwapArr[vwapArr.length - 1];
+      const lastRsi = rsiArr[rsiArr.length - 1];
+
+      const entry = state.orderForm.orderType === 'LIMIT' ? (parseFloat(state.orderForm.limitPrice) || stock.ltp) : stock.ltp;
+      const sl = parseFloat(state.orderForm.stopLoss) || snapTick(entry * 0.985);
+      const qty = Math.max(1, parseInt(state.orderForm.quantity, 10) || 1);
+      const charges = calculateStatutoryCharges(entry, qty, state.orderForm.side, state.orderForm.segment, stock.exchange);
+
+      if (lower.includes('setup') || lower.includes('chart') || lower.includes('rsi') || lower.includes('ema') || lower.includes('vwap') || lower.includes('review')) {
+        const rsiText = lastRsi != null ? `${lastRsi.toFixed(1)} (${lastRsi > 70 ? 'Overbought >70' : lastRsi < 30 ? 'Oversold <30' : 'Neutral 30-70'})` : '--';
+        return {
+          role: 'assistant',
+          text: `Live Educational Snapshot for ${stock.symbol} (${stock.exchange}, ${state.chartConfig.timeframe}): LTP is ₹${stock.ltp.toFixed(2)}, EMA(20) is ₹${lastEma20 ? lastEma20.toFixed(2) : '--'}, VWAP is ₹${lastVwap ? lastVwap.toFixed(2) : '--'}, and RSI(14) is ${rsiText}. Your current ticket (${state.orderForm.side} ${qty} ${state.orderForm.segment} with SL ₹${sl.toFixed(2)}) has estimated statutory charges of ₹${charges.totalCharges.toFixed(2)}.`,
+          actions: [
+            { label: 'Go to Trading Terminal', cmd: "setActiveTab('terminal')" },
+            { label: 'Auto-Size Safe Qty', cmd: "handleAutoSize(); setActiveTab('terminal');" },
+          ],
+        };
+      }
+
+      if (lower.includes('cnc') || lower.includes('mis') || lower.includes('charge') || lower.includes('stt') || lower.includes('tax')) {
+        return {
+          role: 'assistant',
+          text: `Statutory Charges Breakdown: CNC delivery has ₹0 brokerage, 0.1% STT on both Buy & Sell, and 0.015% Buy Stamp Duty. MIS intraday has min(₹20, 0.03%) brokerage, 0.025% STT on Sell only, and 0.003% Buy Stamp Duty, plus Exchange Txn (0.00297% NSE / 0.00375% BSE), SEBI fee (0.0001%), and 18% GST. On your current ${stock.symbol} order (${qty} qty @ ₹${entry.toFixed(2)}), total charges are ₹${charges.totalCharges.toFixed(2)}.`,
+          actions: [
+            { label: 'Test in Order Ticket', cmd: "setActiveTab('terminal')" },
+            { label: 'Study Order Mechanics (Mod 4)', cmd: "selectAcademyModule(4); setActiveTab('academy');" },
+          ],
+        };
+      }
+
+      if (lower.includes('oauth') || lower.includes('password') || lower.includes('pin') || lower.includes('otp') || lower.includes('security')) {
+        return {
+          role: 'assistant',
+          text: `TRADESTEP connects to Zerodha Kite, Upstox, DhanHQ, and Angel One SmartAPI strictly via revocable Broker OAuth 2.0 tokens. We NEVER accept, transmit, or store your broker password, 2FA PIN, or OTP.`,
+          actions: [
+            { label: 'Manage OAuth Sessions', cmd: "state.modals.oauth=true; renderApp();" },
+            { label: 'Inspect Audit Log', cmd: "setActiveTab('admin')" },
+          ],
+        };
+      }
+
+      if (lower.includes('level') || lower.includes('unlock') || lower.includes('progress') || lower.includes('cert')) {
+        const nextLvl = Math.min(5, state.userProgress.currentLevel + 1);
+        const def = LEVEL_DEFINITIONS[nextLvl - 1];
+        return {
+          role: 'assistant',
+          text: `You are currently at Level ${state.userProgress.currentLevel} (${state.userProgress.completedModules.length}/10 modules done, ${state.userProgress.disciplinedSlTrades} SL paper trades). To unlock Level ${def.level} (${def.title}), you need ${def.reqModules} completed modules, >=${def.minQuizAvg}% quiz average, ${def.minSlTrades} SL paper trades${def.reqCert ? ', and 100% on the Risk Management Certification Exam' : ''}. Remember: profit alone never unlocks levels!`,
+          actions: [
+            { label: 'Open 5-Level System', cmd: "setActiveTab('levels')" },
+            { label: 'Continue Academy', cmd: "setActiveTab('academy')" },
+          ],
+        };
+      }
+
+      if (lower.includes('t+1') || lower.includes('settlement') || lower.includes('demat')) {
+        return {
+          role: 'assistant',
+          text: `Indian equities settle on a T+1 cycle via CDSL/NSDL depositories: CNC delivery shares bought on Monday (T) are credited to your Demat account on Tuesday (T+1). MIS intraday trades are squared off the same day.`,
+          actions: [{ label: 'Learn Demat & Brokers (Mod 3)', cmd: "selectAcademyModule(3); setActiveTab('academy');" }],
+        };
+      }
+
+      return {
+        role: 'assistant',
+        text: `Great educational question! On TRADESTEP, every trade starts with defining your invalidation Stop-Loss first, then sizing shares via Max Risk ₹ / |Entry - SL|. Right now ${stock.symbol} is at ₹${stock.ltp.toFixed(2)} and your Virtual Margin is ${formatINR(state.userProgress.paperMarginAvailable)}. Ask me about your live chart indicators, CNC/MIS taxes, Level rules, or OAuth security.`,
+        actions: [
+          { label: 'Review My Live Setup', cmd: "sendAiPrompt('Review my current live chart and order setup')" },
+          { label: '1-Click Safe Practice', cmd: "runQuickPracticePreset(); setActiveTab('terminal');" },
+        ],
+      };
+    }
+
+    function sendAiPrompt(promptText) {
+      const q = (promptText || '').trim();
+      if (!q) return;
+      state.aiMessages.push({ role: 'user', text: q, time: nowTime() });
+      state.aiThinking = true;
+      renderApp();
+
+      setTimeout(() => {
+        const resp = buildAiResponse(q);
+        state.aiThinking = false;
+        state.aiMessages.push({ ...resp, time: nowTime() });
+        renderApp();
+        const box = document.getElementById('ai-chat-scroll');
+        if (box) box.scrollTop = box.scrollHeight;
+      }, 320);
+    }
+
+    window.speakAiText = function (idx) {
+      const msg = state.aiMessages[idx];
+      if (!msg || typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(msg.text);
+        utt.lang = 'en-IN';
+        window.speechSynthesis.speak(utt);
+      } catch (_) {}
+    };
+
+    // =========================================================================
+    // 9. RENDERING HELPERS & VIEWS
+    // =========================================================================
+    function renderSparklineSVG(history, isUp) {
+      if (state.streamSource === 'DISCONNECTED' || !history || history.length < 2) {
+        return `<div class="h-6 flex items-center text-[10px] font-mono text-rose-400">OFFLINE</div>`;
+      }
+      const min = Math.min(...history);
+      const max = Math.max(...history);
+      const span = Math.max(0.01, max - min);
+      const pts = history.map((v, i) => {
+        const x = (i / (history.length - 1)) * 72;
+        const y = 22 - ((v - min) / span) * 18;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const stroke = isUp ? '#10B981' : '#EF4444';
+      return `<svg width="72" height="24" viewBox="0 0 72 24" class="overflow-visible"><polyline fill="none" stroke="${stroke}" stroke-width="1.6" points="${pts}" /></svg>`;
+    }
+
+    function renderStreamBadge() {
+      if (state.streamSource === 'SANDBOX_STREAM') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>SANDBOX / DELAYED STREAM</span>`;
+      }
+      if (state.streamSource === 'AUTHORIZED_LIVE_STREAM') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/30"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>AUTHORIZED LIVE STREAM</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-rose-500/10 text-rose-300 border border-rose-500/30"><span class="w-2 h-2 rounded-full bg-rose-400"></span>DISCONNECTED</span>`;
+    }
+
+    function renderTickerTapeHTML() {
+      if (state.streamSource === 'DISCONNECTED') {
+        return `<div class="bg-[#090D16] border-b border-gray-800 px-4 py-1.5 flex items-center justify-between text-xs font-mono text-rose-400">
+          <span>MARKET DATA STREAM DISCONNECTED — NO FABRICATED PRICES DISPLAYED</span>
+          <button onclick="connectSandboxStream()" class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">Reconnect Sandbox</button>
+        </div>`;
+      }
+      const items = state.stocks.map((s) => {
+        const chg = s.ltp - s.prevClose;
+        const pct = (chg / s.prevClose) * 100;
+        const up = chg >= 0;
+        return `<button onclick="selectSymbol('${s.symbol}')" class="inline-flex items-center gap-2 px-4 py-1 text-xs font-mono hover:bg-gray-800/60 transition">
+          <span class="font-semibold text-gray-100">${s.symbol}</span>
+          <span class="text-gray-300">${s.ltp.toFixed(2)}</span>
+          <span class="${up ? 'text-emerald-400' : 'text-rose-400'}">${up ? '+' : ''}${pct.toFixed(2)}%</span>
+        </button>`;
+      }).join('');
+      return `<div class="ticker-wrap bg-[#090D16] border-b border-gray-800 overflow-hidden select-none">
+        <div class="ticker-track">${items}${items}</div>
+      </div>`;
+    }
+
+    function renderTerminalTab() {
+      const stock = getSelectedStock();
+      const disc = state.streamSource === 'DISCONNECTED';
+      const advances = state.stocks.filter((s) => s.ltp >= s.prevClose).length;
+      const declines = state.stocks.length - advances;
+      const sorted = [...state.stocks].sort((a, b) => ((b.ltp - b.prevClose) / b.prevClose) - ((a.ltp - a.prevClose) / a.prevClose));
+      const gainers = sorted.slice(0, 3);
+      const losers = sorted.slice(-3).reverse();
+
+      const filteredStocks = state.stocks.filter((s) => {
+        const q = state.watchlistQuery.trim().toLowerCase();
+        if (!q) return true;
+        return s.symbol.toLowerCase().includes(q) || s.company.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
+      });
+
+      const depth = disc ? null : generateL2Depth(stock.ltp, stock.tickSize);
+      const maxDepthQty = depth ? Math.max(...depth.bids.map((b) => b.qty), ...depth.asks.map((a) => a.qty), 1) : 1;
+
+      const entryNum = state.orderForm.orderType === 'LIMIT'
+        ? (parseFloat(state.orderForm.limitPrice) || stock.ltp)
+        : stock.ltp;
+      const slNum = parseFloat(state.orderForm.stopLoss) || 0;
+      const tpNum = parseFloat(state.orderForm.targetPrice) || 0;
+      const qtyNum = Math.max(1, parseInt(state.orderForm.quantity, 10) || 1);
+      const slDist = Math.abs(entryNum - slNum);
+      const plannedMaxLoss = round2(slDist * qtyNum);
+      const rrNum = slDist > 0 && tpNum > 0 ? Math.abs(tpNum - entryNum) / slDist : 0;
+      const charges = disc ? null : calculateStatutoryCharges(entryNum, qtyNum, state.orderForm.side, state.orderForm.segment, stock.exchange);
+
+      const laymanBanner = state.beginnerMode && state.showLaymanBanner ? `
+        <div class="bg-gradient-to-r from-sky-950/60 via-[#0B1120] to-emerald-950/50 border border-sky-500/30 rounded-lg p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-[10px] font-bold">BEGINNER GUIDE</span>
+              <span class="text-xs font-semibold text-white">New to the stock market? Here is what everything means in plain English:</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="runQuickPracticePreset()" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-[11px]">1-Click Safe Practice Setup</button>
+              <button onclick="state.showLaymanBanner=false; renderApp();" class="text-[11px] text-gray-400 hover:text-white px-1.5">Hide</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+            <div class="bg-[#060911]/80 border border-gray-800 rounded p-2">
+              <div class="font-semibold text-amber-300">Paper Sandbox (Risk-Free)</div>
+              <div class="text-gray-400 mt-0.5">Practice with ₹1,00,000 virtual money. Zero real money is used while learning.</div>
+            </div>
+            <div class="bg-[#060911]/80 border border-gray-800 rounded p-2">
+              <div class="font-semibold text-sky-300">CNC vs. MIS</div>
+              <div class="text-gray-400 mt-0.5"><strong>CNC</strong> = Buy &amp; hold shares for days. <strong>MIS</strong> = Same-day trade closed before market close.</div>
+            </div>
+            <div class="bg-[#060911]/80 border border-gray-800 rounded p-2">
+              <div class="font-semibold text-emerald-300">Stop-Loss (Safety Net)</div>
+              <div class="text-gray-400 mt-0.5">Automatically exits if price drops to your limit, protecting you from big losses.</div>
+            </div>
+            <div class="bg-[#060911]/80 border border-gray-800 rounded p-2">
+              <div class="font-semibold text-violet-300">Auto-Size Button</div>
+              <div class="text-gray-400 mt-0.5">Calculates exact safe share quantity so a loss never exceeds your chosen Max Risk ₹.</div>
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      const welcomeGreeting = state.auth.signedIn ? `
+        <div class="bg-[#0B1120] border border-emerald-500/35 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span class="text-sm font-bold tracking-wide text-white">Hi ${escapeHtml(state.auth.name)} WELCOME.</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">GOOGLE AUTHENTICATED</span>
+          </div>
+          <span class="text-xs text-gray-400 font-mono">${escapeHtml(state.auth.email)}</span>
+        </div>
+      ` : '';
+
+      return `
+        <div class="space-y-3">
+          ${welcomeGreeting}
+          ${laymanBanner}
+          <!-- 6 Indian Market Indices Strip -->
+          <div id="indices-strip" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
+            ${state.indices.map((idx) => {
+              const chg = idx.ltp - idx.prevClose;
+              const pct = (chg / idx.prevClose) * 100;
+              const up = chg >= 0;
+              return `<div class="bg-[#0B1120] border border-gray-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-semibold text-gray-200 truncate">${idx.name}</span>
+                    <span class="text-[9px] px-1 rounded bg-gray-800 text-gray-400 font-mono">${idx.exchange}</span>
+                  </div>
+                  <div class="text-sm font-mono font-bold text-gray-100 mt-0.5">${disc ? '--' : idx.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div class="text-[11px] font-mono ${disc ? 'text-gray-500' : up ? 'text-emerald-400' : 'text-rose-400'}">
+                    ${disc ? 'DISCONNECTED' : `${up ? '+' : ''}${chg.toFixed(2)} (${up ? '+' : ''}${pct.toFixed(2)}%)`}
+                  </div>
+                </div>
+                <div class="shrink-0">${renderSparklineSVG(idx.history, up)}</div>
+              </div>`;
+            }).join('')}
+          </div>
+
+          <!-- Market Breadth & Top Gainers/Losers -->
+          <div id="breadth-bar" class="bg-[#0B1120] border border-gray-800 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-3">
+              <span class="text-gray-400 font-medium">Market Breadth (12):</span>
+              <span class="font-mono text-emerald-400">Adv ${disc ? '--' : advances}</span>
+              <div class="w-24 h-2 bg-rose-500/40 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 transition-all" style="width:${disc ? 0 : Math.round((advances / state.stocks.length) * 100)}%"></div>
+              </div>
+              <span class="font-mono text-rose-400">Dec ${disc ? '--' : declines}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-gray-400 mr-1">Gainers:</span>
+              ${gainers.map((g) => {
+                const p = ((g.ltp - g.prevClose) / g.prevClose) * 100;
+                return `<button onclick="selectSymbol('${g.symbol}')" class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-mono text-[11px] hover:bg-emerald-500/20">${g.symbol} ${disc ? '--' : `+${p.toFixed(2)}%`}</button>`;
+              }).join('')}
+              <span class="text-[11px] text-gray-400 ml-2 mr-1">Losers:</span>
+              ${losers.map((l) => {
+                const p = ((l.ltp - l.prevClose) / l.prevClose) * 100;
+                return `<button onclick="selectSymbol('${l.symbol}')" class="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-300 font-mono text-[11px] hover:bg-rose-500/20">${l.symbol} ${disc ? '--' : `${p.toFixed(2)}%`}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Main 3-Column Trading Workspace -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-3">
+            <!-- Watchlist (Left 3 cols) -->
+            <div class="xl:col-span-3 bg-[#0B1120] border border-gray-800 rounded-lg flex flex-col max-h-[640px]">
+              <div class="p-2.5 border-b border-gray-800">
+                <input
+                  type="text"
+                  value="${escapeHtml(state.watchlistQuery)}"
+                  oninput="state.watchlistQuery = this.value; renderWatchlistBody();"
+                  placeholder="Search symbol, company, sector..."
+                  class="w-full bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div id="watchlist-body" class="overflow-y-auto divide-y divide-gray-800/70 flex-1">
+                ${renderWatchlistRowsHTML(filteredStocks, disc)}
+              </div>
+            </div>
+
+            <!-- Exness-Grade Live Charting Engine (Center 6 cols) -->
+            <div class="xl:col-span-6 bg-[#0B1120] border border-gray-800 rounded-lg flex flex-col">
+              <!-- Top Toolbar -->
+              <div class="p-2.5 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-white">${stock.symbol}</span>
+                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-800 text-sky-300">${stock.exchange}</span>
+                    <span class="text-[10px] font-mono text-gray-400">${stock.isin}</span>
+                  </div>
+                  <div class="text-[11px] text-gray-400">${stock.company} • ${stock.sector}</div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div id="chart-ltp-readout" class="text-right font-mono">
+                    ${renderChartLtpReadoutHTML(stock, disc)}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chart Controls & Stream Toggles -->
+              <div class="px-2.5 py-1.5 border-b border-gray-800 bg-[#090D16] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div class="flex flex-wrap items-center gap-1">
+                  ${['1m', '5m', '15m', '1H', '1D'].map((tf) => `
+                    <button onclick="setTimeframe('${tf}')" class="px-2 py-0.5 rounded font-mono ${state.chartConfig.timeframe === tf ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'text-gray-400 hover:bg-gray-800'}">${tf}</button>
+                  `).join('')}
+                  <span class="mx-1 text-gray-700">|</span>
+                  <button onclick="setChartStyle('candles')" class="px-2 py-0.5 rounded ${state.chartConfig.style === 'candles' ? 'bg-gray-800 text-white' : 'text-gray-400'}">Candles</button>
+                  <button onclick="setChartStyle('line')" class="px-2 py-0.5 rounded ${state.chartConfig.style === 'line' ? 'bg-gray-800 text-white' : 'text-gray-400'}">Line</button>
+                  <span class="mx-1 text-gray-700">|</span>
+                  <button onclick="toggleIndicator('ema20')" class="px-2 py-0.5 rounded font-mono ${state.chartConfig.ema20 ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30' : 'text-gray-500'}">EMA 20</button>
+                  <button onclick="toggleIndicator('ema50')" class="px-2 py-0.5 rounded font-mono ${state.chartConfig.ema50 ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'text-gray-500'}">EMA 50</button>
+                  <button onclick="toggleIndicator('vwap')" class="px-2 py-0.5 rounded font-mono ${state.chartConfig.vwap ? 'bg-violet-500/15 text-violet-300 border border-violet-500/30' : 'text-gray-500'}">VWAP</button>
+                  <button onclick="toggleIndicator('rsi14')" class="px-2 py-0.5 rounded font-mono ${state.chartConfig.rsi14 ? 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30' : 'text-gray-500'}">RSI (14)</button>
+                </div>
+                <div class="flex items-center gap-1.5 font-mono">
+                  <button onclick="toggleTicksPaused()" class="px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200">${state.ticksPaused ? 'Resume' : 'Pause'}</button>
+                  <button onclick="toggleTickSpeed()" class="px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200">${state.tickSpeedMs === 1200 ? 'Normal 1.2s' : 'Fast 0.4s'}</button>
+                  ${disc
+                    ? `<button onclick="connectSandboxStream()" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Connect Sandbox</button>`
+                    : `<button onclick="disconnectStream()" class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">Disconnect</button>`
+                  }
+                </div>
+              </div>
+
+              <!-- Crosshair HUD Bar -->
+              <div id="chart-hud-bar" class="px-3 py-1 bg-[#070B14] border-b border-gray-800/70 text-[11px] font-mono flex flex-wrap items-center gap-3 text-gray-400">
+                ${disc ? '<span class="text-rose-400">DISCONNECTED — NO OHLCV DATA</span>' : 'Hover chart to inspect OHLCV & indicators'}
+              </div>
+
+              <!-- Canvas Container -->
+              <div class="relative flex-1 min-h-[380px] bg-[#070B14]">
+                <canvas id="exness-chart-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                ${disc ? `
+                  <div class="absolute inset-0 bg-[#060911]/90 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono text-xs mb-3">STREAM DISCONNECTED</div>
+                    <p class="text-sm text-gray-300 max-w-md mb-4">Zero fabricated prices or candlesticks are displayed while disconnected. Reconnect the Sandbox stream or configure an authorized live feed.</p>
+                    <div class="flex gap-2">
+                      <button onclick="connectSandboxStream()" class="px-4 py-2 rounded-lg bg-amber-500 text-gray-950 font-semibold text-xs hover:bg-amber-400">Connect Sandbox Stream</button>
+                      <button onclick="state.modals.stream = true; renderApp();" class="px-4 py-2 rounded-lg bg-gray-800 text-gray-200 font-semibold text-xs border border-gray-700 hover:bg-gray-700">Live WSS Settings</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Right Column: L2 Depth + Guided Order Ticket (3 cols) -->
+            <div class="xl:col-span-3 space-y-3">
+              <!-- L2 Market Depth -->
+              <div id="l2-depth-card" class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+                ${renderL2DepthHTML(stock, depth, maxDepthQty, disc)}
+              </div>
+
+              <!-- Guided Order Ticket -->
+              <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-gray-100">Guided Order Ticket</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-800 text-amber-300">L${state.userProgress.currentLevel}</span>
+                </div>
+
+                <!-- Mode Switcher -->
+                <div class="grid grid-cols-2 gap-1 bg-[#060911] p-1 rounded-lg border border-gray-800 text-[11px] font-mono">
+                  <button onclick="setOrderMode('PAPER_SANDBOX')" class="py-1 rounded ${state.orderForm.mode === 'PAPER_SANDBOX' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-gray-400'}">PAPER_SANDBOX</button>
+                  <button onclick="setOrderMode('LIVE_BROKER_OAUTH')" class="py-1 rounded ${state.orderForm.mode === 'LIVE_BROKER_OAUTH' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'text-gray-400'}">LIVE_BROKER</button>
+                </div>
+
+                ${state.orderForm.mode === 'PAPER_SANDBOX' ? `
+                  <div class="flex items-center justify-between text-[11px] bg-[#070B14] px-2.5 py-1.5 rounded border border-gray-800">
+                    <span class="text-gray-400">Virtual Margin:</span>
+                    <span class="font-mono text-amber-300 font-semibold">${formatINR(state.userProgress.paperMarginAvailable)}</span>
+                  </div>
+                ` : `
+                  <div class="flex items-center justify-between text-[11px] bg-[#070B14] px-2.5 py-1.5 rounded border border-gray-800">
+                    <span class="text-gray-400">OAuth 2.0: <span class="${hasActiveOAuth() ? 'text-emerald-400' : 'text-rose-400'} font-mono">${hasActiveOAuth() ? 'ACTIVE' : 'NOT LINKED'}</span></span>
+                    <button onclick="state.modals.oauth = true; renderApp();" class="text-sky-400 hover:underline font-mono">${hasActiveOAuth() ? 'Manage' : 'Connect OAuth'}</button>
+                  </div>
+                `}
+
+                <!-- Side & Segment -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="grid grid-cols-2 bg-[#060911] rounded p-0.5 border border-gray-800 text-xs font-semibold">
+                    <button onclick="setOrderSide('BUY')" class="py-1 rounded ${state.orderForm.side === 'BUY' ? 'bg-emerald-500 text-gray-950' : 'text-gray-400'}">BUY</button>
+                    <button onclick="setOrderSide('SELL')" class="py-1 rounded ${state.orderForm.side === 'SELL' ? 'bg-rose-500 text-white' : 'text-gray-400'}">SELL</button>
+                  </div>
+                  <div class="grid grid-cols-2 bg-[#060911] rounded p-0.5 border border-gray-800 text-xs font-mono">
+                    <button onclick="state.orderForm.segment='CNC'; renderApp();" class="py-1 rounded ${state.orderForm.segment === 'CNC' ? 'bg-gray-800 text-white' : 'text-gray-400'}">CNC</button>
+                    <button onclick="state.orderForm.segment='MIS'; renderApp();" class="py-1 rounded ${state.orderForm.segment === 'MIS' ? 'bg-gray-800 text-white' : 'text-gray-400'}">MIS</button>
+                  </div>
+                </div>
+
+                <!-- Order Type & Qty -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-gray-400 mb-0.5">Order Type</label>
+                    <div class="grid grid-cols-2 bg-[#060911] rounded p-0.5 border border-gray-800 text-[11px] font-mono">
+                      <button onclick="state.orderForm.orderType='MARKET'; renderApp();" class="py-1 rounded ${state.orderForm.orderType === 'MARKET' ? 'bg-gray-800 text-white' : 'text-gray-400'}">MKT</button>
+                      <button onclick="state.orderForm.orderType='LIMIT'; renderApp();" class="py-1 rounded ${state.orderForm.orderType === 'LIMIT' ? 'bg-gray-800 text-white' : 'text-gray-400'}">LMT</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-gray-400 mb-0.5">Quantity (Shares)</label>
+                    <input type="number" min="1" value="${state.orderForm.quantity}" onchange="state.orderForm.quantity = Math.max(1, parseInt(this.value,10)||1); renderApp();" class="w-full bg-[#060911] border border-gray-800 rounded px-2 py-1 text-xs font-mono text-gray-100" />
+                  </div>
+                </div>
+
+                <!-- Entry / Limit Price -->
+                <div>
+                  <label class="block text-[10px] text-gray-400 mb-0.5">${state.orderForm.orderType === 'LIMIT' ? 'Limit Price (₹)' : 'Entry Price (Market LTP)'}</label>
+                  <input type="number" step="0.05" ${state.orderForm.orderType === 'MARKET' ? 'disabled' : ''} value="${state.orderForm.orderType === 'LIMIT' ? state.orderForm.limitPrice : (disc ? '' : stock.ltp.toFixed(2))}" onchange="state.orderForm.limitPrice=this.value; renderApp();" class="w-full bg-[#060911] border border-gray-800 rounded px-2 py-1 text-xs font-mono text-gray-100 disabled:opacity-60" />
+                </div>
+
+                <!-- Mandatory Stop-Loss & Target -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-amber-300 font-semibold mb-0.5">${state.beginnerMode ? 'Safety Net / SL (₹)' : 'Mandatory SL (₹)'}</label>
+                    <input type="number" step="0.05" value="${state.orderForm.stopLoss}" onchange="state.orderForm.stopLoss=this.value; renderApp();" class="w-full bg-[#060911] border border-amber-500/40 rounded px-2 py-1 text-xs font-mono text-amber-200" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-emerald-300 mb-0.5">${state.beginnerMode ? 'Profit Goal / TP (₹)' : 'Target Price (₹)'}</label>
+                    <input type="number" step="0.05" value="${state.orderForm.targetPrice}" onchange="state.orderForm.targetPrice=this.value; renderApp();" class="w-full bg-[#060911] border border-gray-800 rounded px-2 py-1 text-xs font-mono text-emerald-200" />
+                  </div>
+                </div>
+
+                <!-- Built-in Position Sizer -->
+                <div class="bg-[#070B14] border border-gray-800 rounded p-2 space-y-1.5 text-[11px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-gray-400">Max Risk ₹:</span>
+                    <div class="flex items-center gap-1">
+                      <input type="number" min="10" value="${state.orderForm.maxRiskInr}" onchange="state.orderForm.maxRiskInr=Number(this.value)||200; renderApp();" class="w-16 bg-[#060911] border border-gray-800 rounded px-1.5 py-0.5 text-xs font-mono text-gray-100" />
+                      <button onclick="handleAutoSize()" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-mono hover:bg-sky-500/30">Auto-Size</button>
+                    </div>
+                  </div>
+                  <div class="flex justify-between font-mono text-[10px] text-gray-400">
+                    <span>SL Dist: <span class="text-gray-200">${formatINR(slDist)}</span></span>
+                    <span>Max Loss: <span class="text-amber-300">${formatINR(plannedMaxLoss)}</span></span>
+                    <span>R:R: <span class="${rrNum >= 2 ? 'text-emerald-400' : 'text-amber-400'} font-semibold">${rrNum > 0 ? `1:${rrNum.toFixed(2)}` : '--'}</span></span>
+                  </div>
+                </div>
+
+                <!-- Indian Statutory Charges Calculator -->
+                ${charges ? `
+                  <div class="bg-[#070B14] border border-gray-800 rounded p-2 text-[10px] font-mono space-y-0.5 text-gray-400">
+                    <div class="flex justify-between text-gray-300 font-semibold"><span>Turnover</span><span>${formatINR(charges.turnover)}</span></div>
+                    <div class="flex justify-between"><span>Brokerage (${state.orderForm.segment})</span><span>${formatINR(charges.brokerage)}</span></div>
+                    <div class="flex justify-between"><span>STT + Stamp Duty</span><span>${formatINR(charges.stt + charges.stampDuty)}</span></div>
+                    <div class="flex justify-between"><span>Exch + SEBI + GST (18%)</span><span>${formatINR(charges.exchTxn + charges.sebiFee + charges.gst)}</span></div>
+                    <div class="flex justify-between border-t border-gray-800 pt-1 text-gray-200 font-semibold">
+                      <span>Total Charges / Net</span>
+                      <span>${formatINR(charges.totalCharges)} / ${formatINR(charges.netOrderAmount)}</span>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <button onclick="submitOrder()" class="w-full py-2 rounded-lg font-semibold text-xs transition ${state.orderForm.side === 'BUY' ? 'bg-emerald-500 hover:bg-emerald-400 text-gray-950' : 'bg-rose-500 hover:bg-rose-400 text-white'}">
+                  Submit ${state.orderForm.side} Order (${state.orderForm.mode === 'PAPER_SANDBOX' ? 'Paper' : 'Live OAuth'})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full-Width Order & Execution Ledger -->
+          <div class="bg-[#0B1120] border border-gray-800 rounded-lg overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-gray-800 flex items-center justify-between">
+              <h3 class="text-xs font-semibold text-gray-100 uppercase tracking-wider">Order &amp; Execution Ledger</h3>
+              <span class="text-[11px] font-mono text-gray-400">${state.orders.length} Orders</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs font-mono">
+                <thead class="bg-[#090D16] text-[10px] text-gray-400 uppercase border-b border-gray-800">
+                  <tr>
+                    <th class="px-3 py-2">Order ID / Time</th>
+                    <th class="px-3 py-2">Instrument</th>
+                    <th class="px-3 py-2">Side / Seg</th>
+                    <th class="px-3 py-2 text-right">Qty</th>
+                    <th class="px-3 py-2 text-right">Entry</th>
+                    <th class="px-3 py-2 text-right">Mandatory SL</th>
+                    <th class="px-3 py-2 text-right">R:R</th>
+                    <th class="px-3 py-2 text-right">Charges</th>
+                    <th class="px-3 py-2">Mode</th>
+                    <th class="px-3 py-2">Status</th>
+                    <th class="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/70">
+                  ${state.orders.length === 0 ? `
+                    <tr><td colspan="11" class="px-4 py-6 text-center text-gray-500 font-sans">No orders submitted yet. Place a disciplined Paper Sandbox trade with a mandatory Stop-Loss above.</td></tr>
+                  ` : state.orders.map((o) => `
+                    <tr class="hover:bg-gray-800/30">
+                      <td class="px-3 py-2"><div class="text-gray-200">${o.id}</div><div class="text-[10px] text-gray-500">${o.time}</div></td>
+                      <td class="px-3 py-2"><div class="text-gray-100 font-semibold">${o.symbol}</div><div class="text-[10px] text-gray-500">${o.exchange}</div></td>
+                      <td class="px-3 py-2"><span class="${o.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${o.side}</span> <span class="text-gray-400">${o.segment}</span></td>
+                      <td class="px-3 py-2 text-right">${o.quantity}</td>
+                      <td class="px-3 py-2 text-right">${formatINR(o.entryPrice)}</td>
+                      <td class="px-3 py-2 text-right text-amber-300">${formatINR(o.stopLoss)}</td>
+                      <td class="px-3 py-2 text-right">${o.rr}</td>
+                      <td class="px-3 py-2 text-right text-gray-300">${formatINR(o.statutoryCharges)}</td>
+                      <td class="px-3 py-2"><span class="text-[10px] px-1.5 py-0.5 rounded ${o.mode === 'PAPER_SANDBOX' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${o.mode}</span></td>
+                      <td class="px-3 py-2"><span class="text-[10px] px-1.5 py-0.5 rounded ${o.status === 'CANCELLED' ? 'bg-gray-800 text-gray-400' : 'bg-sky-500/15 text-sky-300'}">${o.status}</span></td>
+                      <td class="px-3 py-2 text-right">
+                        ${o.status !== 'CANCELLED' ? `<button onclick="cancelOrder('${o.id}')" class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/25">Cancel</button>` : '<span class="text-gray-600">--</span>'}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWatchlistRowsHTML(filteredStocks, disc) {
+      return filteredStocks.map((s) => {
+        const chg = s.ltp - s.prevClose;
+        const pct = (chg / s.prevClose) * 100;
+        const up = chg >= 0;
+        const active = s.symbol === state.selectedSymbol;
+        return `<button onclick="selectSymbol('${s.symbol}')" class="w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${s.flash} ${active ? 'bg-sky-500/10 border-l-2 border-l-sky-400' : 'hover:bg-gray-800/40'}">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-semibold text-gray-100">${s.symbol}</span>
+              <span class="text-[9px] font-mono px-1 rounded bg-gray-800 text-gray-400">${s.exchange}</span>
+            </div>
+            <div class="text-[10px] text-gray-500 truncate">${s.company}</div>
+          </div>
+          <div class="text-right font-mono shrink-0">
+            <div class="text-xs font-semibold text-gray-100">${disc ? '--' : s.ltp.toFixed(2)}</div>
+            <div class="text-[10px] ${disc ? 'text-gray-500' : up ? 'text-emerald-400' : 'text-rose-400'}">${disc ? 'OFFLINE' : `${up ? '+' : ''}${pct.toFixed(2)}%`}</div>
+          </div>
+        </button>`;
+      }).join('');
+    }
+
+    function renderChartLtpReadoutHTML(stock, disc) {
+      if (disc) return `<div class="text-sm font-bold text-rose-400">DISCONNECTED</div><div class="text-[11px] text-gray-500">--</div>`;
+      const chg = stock.ltp - stock.prevClose;
+      const pct = (chg / stock.prevClose) * 100;
+      const up = chg >= 0;
+      return `<div class="text-base font-bold text-gray-100">${formatINR(stock.ltp)}</div>
+        <div class="text-[11px] ${up ? 'text-emerald-400' : 'text-rose-400'}">${up ? '+' : ''}${chg.toFixed(2)} (${up ? '+' : ''}${pct.toFixed(2)}%)</div>`;
+    }
+
+    function renderL2DepthHTML(stock, depth, maxDepthQty, disc) {
+      if (disc || !depth) {
+        return `<div class="text-xs font-semibold text-gray-200 mb-1">Market Depth (L2)</div>
+          <div class="text-xs font-mono text-rose-400 py-6 text-center">DISCONNECTED — NO DEPTH</div>`;
+      }
+      return `
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-gray-100">Market Depth (L2)</span>
+          <button onclick="injectPriceIntoTicket(${stock.ltp})" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25">Use LTP ${stock.ltp.toFixed(2)}</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
+          <div>
+            <div class="flex justify-between text-[10px] text-gray-500 mb-1"><span>${state.beginnerMode ? 'BUYERS (BID)' : 'BID'}</span><span>QTY</span></div>
+            <div class="space-y-1">
+              ${depth.bids.map((b) => `
+                <button onclick="injectPriceIntoTicket(${b.price})" class="relative w-full flex justify-between px-1.5 py-0.5 rounded hover:bg-gray-800/60 overflow-hidden">
+                  <span class="absolute inset-y-0 right-0 bg-emerald-500/[0.14]" style="width:${Math.round((b.qty / maxDepthQty) * 100)}%"></span>
+                  <span class="relative text-emerald-400">${b.price.toFixed(2)}</span>
+                  <span class="relative text-gray-300">${b.qty}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-gray-500 mb-1"><span>${state.beginnerMode ? 'SELLERS (ASK)' : 'ASK'}</span><span>QTY</span></div>
+            <div class="space-y-1">
+              ${depth.asks.map((a) => `
+                <button onclick="injectPriceIntoTicket(${a.price})" class="relative w-full flex justify-between px-1.5 py-0.5 rounded hover:bg-gray-800/60 overflow-hidden">
+                  <span class="absolute inset-y-0 left-0 bg-rose-500/[0.14]" style="width:${Math.round((a.qty / maxDepthQty) * 100)}%"></span>
+                  <span class="relative text-rose-400">${a.price.toFixed(2)}</span>
+                  <span class="relative text-gray-300">${a.qty}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="mt-2 pt-2 border-t border-gray-800 flex justify-between text-[10px] font-mono text-gray-400">
+          <span>Bid: <span class="text-emerald-400">${depth.totalBidQty.toLocaleString('en-IN')}</span></span>
+          <span>Spread: <span class="text-gray-200">₹${depth.spread.toFixed(2)}</span></span>
+          <span>Ask: <span class="text-rose-400">${depth.totalAskQty.toLocaleString('en-IN')}</span></span>
+        </div>
+      `;
+    }
+
+    function renderLevelsTab() {
+      const completed = state.userProgress.completedModules.length;
+      const scores = Object.values(state.userProgress.quizScores);
+      const quizAvg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-semibold">Educational Risk-Control Guidance:</span> Capital bands (₹100 – ₹10,000+) are risk-control ceilings, not minimum deposits or profit targets. <strong class="text-white">Profit alone never unlocks levels.</strong>
+            </div>
+            <div class="font-mono text-amber-300">Current: Level ${state.userProgress.currentLevel} • Modules ${completed}/10 • Quiz Avg ${quizAvg}% • SL Trades ${state.userProgress.disciplinedSlTrades}</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+            ${LEVEL_DEFINITIONS.map((lvl) => {
+              const unlocked = state.userProgress.currentLevel >= lvl.level;
+              return `<div class="bg-[#0B1120] border ${unlocked ? 'border-emerald-500/40' : 'border-gray-800'} rounded-lg p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-xs font-bold ${unlocked ? 'text-emerald-400' : 'text-gray-400'}">LEVEL ${lvl.level}</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${unlocked ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-800 text-gray-500'}">${unlocked ? 'UNLOCKED' : 'LOCKED'}</span>
+                </div>
+                <div class="text-sm font-semibold text-white">${lvl.title}</div>
+                <div class="text-xs font-mono text-amber-300">Guidance: ${lvl.guidance}</div>
+                <ul class="text-[11px] text-gray-400 space-y-1 pt-1 border-t border-gray-800 font-mono">
+                  <li>Modules: ${lvl.reqModules}/10</li>
+                  <li>Min Quiz Avg: ${lvl.minQuizAvg}%</li>
+                  <li>SL Paper Trades: ${lvl.minSlTrades}</li>
+                  <li>Risk Cert (100%): ${lvl.reqCert ? 'Required' : 'No'}</li>
+                </ul>
+              </div>`;
+            }).join('')}
+          </div>
+
+          <!-- 5-Question Risk Management Certification Exam -->
+          <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Risk Management Certification Exam (100% Required for Level 5)</h3>
+                <p class="text-xs text-gray-400">Pass all 5 questions (100%) to satisfy the Level 5 Risk Certification gate.</p>
+              </div>
+              <span class="text-xs font-mono px-2.5 py-1 rounded ${state.userProgress.riskCertPassed ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-gray-800 text-gray-300'}">
+                Status: ${state.userProgress.riskCertPassed ? 'CERTIFIED (100%)' : state.userProgress.riskCertScore !== null ? `LAST SCORE: ${state.userProgress.riskCertScore}%` : 'NOT ATTEMPTED'}
+              </span>
+            </div>
+
+            <div class="space-y-3">
+              ${RISK_CERT_QUESTIONS.map((item, qi) => `
+                <div class="bg-[#070B14] border border-gray-800 rounded-lg p-3 space-y-2">
+                  <div class="text-xs font-semibold text-gray-100">${qi + 1}. ${item.q}</div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    ${item.options.map((opt, oi) => `
+                      <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer p-1.5 rounded hover:bg-gray-800/50">
+                        <input type="radio" name="${item.id}" value="${oi}" ${Number(state.certAnswers[item.id]) === oi ? 'checked' : ''} onchange="state.certAnswers['${item.id}'] = ${oi}" class="accent-emerald-500" />
+                        <span>${opt}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <button onclick="submitRiskCert()" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs">Submit Risk Certification Exam</button>
+              ${state.certFeedback ? `<span class="text-xs font-mono ${state.userProgress.riskCertPassed ? 'text-emerald-400' : 'text-amber-300'}">${state.certFeedback}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAcademyTab() {
+      const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+      const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+      const activeChapter = [...mod.chapters].reverse().find((c) => sec >= c.startSec) || mod.chapters[0];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Module List (4 cols) -->
+          <div class="lg:col-span-4 bg-[#0B1120] border border-gray-800 rounded-lg p-3 space-y-1.5">
+            <div class="text-xs font-semibold text-gray-200 uppercase tracking-wider mb-2">10-Module Curriculum</div>
+            ${LEARNING_MODULES.map((m) => {
+              const done = state.userProgress.completedModules.includes(m.id);
+              const active = m.id === mod.id;
+              const qScore = state.userProgress.quizScores[m.id];
+              return `<button onclick="selectAcademyModule(${m.id})" class="w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between gap-2 ${active ? 'bg-sky-500/15 border-sky-500/40' : 'bg-[#070B14] border-gray-800 hover:border-gray-700'}">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-gray-100 truncate">${m.id}. ${m.title}</div>
+                  <div class="text-[10px] text-gray-400">${m.category} ${qScore !== undefined ? `• Quiz ${qScore}%` : ''}</div>
+                </div>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-gray-800 text-gray-400'}">${done ? 'DONE' : 'OPEN'}</span>
+              </button>`;
+            }).join('')}
+          </div>
+
+          <!-- Lesson Player + Notes + Quiz (8 cols) -->
+          <div class="lg:col-span-8 space-y-4">
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-mono text-sky-400 uppercase">${mod.category}</span>
+                  <h2 class="text-base font-bold text-white">Module ${mod.id}: ${mod.title}</h2>
+                </div>
+                <button onclick="downloadModuleNotes(${mod.id})" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-mono text-gray-200">Download .md Notes</button>
+              </div>
+
+              <!-- AI-Generated Animated Lesson Video Player -->
+              <div class="bg-[#060911] border border-gray-800 rounded-lg p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-400">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30 text-[10px]">AI GENERATED LESSON VIDEO</span>
+                    <span>CHAPTER: <span id="academy-chapter-title" class="text-sky-300">${activeChapter.title}</span></span>
+                  </div>
+                  <span id="academy-time-readout">${sec}s / 120s</span>
+                </div>
+
+                <!-- High-DPI Animated Video Canvas -->
+                <div class="relative w-full h-56 sm:h-64 rounded-lg overflow-hidden border border-gray-800 bg-[#050810]">
+                  <canvas id="academy-video-canvas" class="w-full h-full block"></canvas>
+                  <div id="academy-caption-box" class="absolute bottom-2 inset-x-3 px-3 py-1.5 rounded bg-[#060911]/85 backdrop-blur border border-gray-700/70 text-[11px] text-gray-100 text-center ${state.academy.ccOn ? '' : 'hidden'}">
+                    ${activeChapter.caption}
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <input id="academy-scrubber" type="range" min="0" max="120" value="${sec}" oninput="scrubLesson(Number(this.value))" class="w-full accent-sky-500" />
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button onclick="toggleLessonPlay()" class="px-3 py-1 rounded bg-sky-500 hover:bg-sky-400 text-gray-950 font-semibold">${state.academy.playing ? 'Pause' : 'Play Lesson'}</button>
+                      <button onclick="cycleLessonSpeed()" class="px-2.5 py-1 rounded bg-gray-800 text-gray-200">${state.academy.speed}x</button>
+                      <button onclick="state.academy.ccOn = !state.academy.ccOn; renderApp();" class="px-2.5 py-1 rounded ${state.academy.ccOn ? 'bg-emerald-500/20 text-emerald-300' : 'bg-gray-800 text-gray-400'}">${state.academy.ccOn ? 'CC ON' : 'CC OFF'}</button>
+                      <button onclick="toggleAiVoice()" class="px-2.5 py-1 rounded ${state.academy.voiceOn ? 'bg-violet-500/25 text-violet-200 border border-violet-500/40' : 'bg-gray-800 text-gray-400'}">${state.academy.voiceOn ? 'AI Voice: ON' : 'AI Voice: OFF'}</button>
+                      <button onclick="speakCurrentChapterNow()" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/35">Explain With Voice</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${mod.chapters.map((c, idx) => `
+                        <button onclick="scrubLesson(${c.startSec})" class="px-2 py-0.5 rounded text-[10px] ${activeChapter.title === c.title ? 'bg-sky-500/25 text-sky-300 border border-sky-500/40' : 'bg-gray-800 hover:bg-gray-700 text-gray-300'}">Ch ${idx + 1} (${c.startSec}s)</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Interactive Concept Simulator (Try It Live) -->
+                <div class="bg-[#070B14] border border-gray-800 rounded-lg p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-mono text-emerald-300 font-semibold">INTERACTIVE CONCEPT LAB — MODULE ${mod.id}</span>
+                    <span class="text-[10px] text-gray-400">Adjust parameters to see live math</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-center">
+                    <div>
+                      <label class="block text-[10px] text-gray-400 mb-0.5">Risk Budget: <span class="font-mono text-white">₹${state.academy.labRisk}</span></label>
+                      <input type="range" min="100" max="2000" step="50" value="${state.academy.labRisk}" oninput="state.academy.labRisk=Number(this.value); renderApp();" class="w-full accent-emerald-500" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-gray-400 mb-0.5">Stop-Loss Distance: <span class="font-mono text-amber-300">${state.academy.labSlPct}%</span></label>
+                      <input type="range" min="0.5" max="5" step="0.5" value="${state.academy.labSlPct}" oninput="state.academy.labSlPct=Number(this.value); renderApp();" class="w-full accent-amber-500" />
+                    </div>
+                    <div class="bg-[#060911] border border-gray-800 rounded p-2 font-mono text-[11px]">
+                      <div class="text-gray-400">Safe Qty @ ₹1,000: <span class="text-emerald-400 font-bold">${Math.max(1, Math.floor(state.academy.labRisk / (1000 * (state.academy.labSlPct / 100))))} shares</span></div>
+                      <div class="text-[10px] text-gray-500">Max Loss: ₹${state.academy.labRisk} • 1:2 Target: ₹${(1000 * (1 + (state.academy.labSlPct * 2) / 100)).toFixed(1)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Question Module Quiz -->
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Module ${mod.id} Mastery Quiz (≥ 80% Required)</h3>
+                <span class="text-xs font-mono text-gray-400">3 Questions</span>
+              </div>
+              <div class="space-y-2.5">
+                ${mod.quiz.map((q, idx) => {
+                  const key = `${mod.id}-${idx}`;
+                  return `<div class="bg-[#070B14] border border-gray-800 rounded p-3 space-y-1.5">
+                    <div class="text-xs font-semibold text-gray-100">${idx + 1}. ${q.q}</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                      ${q.options.map((opt, oi) => `
+                        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer p-1 rounded hover:bg-gray-800/50">
+                          <input type="radio" name="mq-${key}" value="${oi}" ${Number(state.academy.quizAnswers[key]) === oi ? 'checked' : ''} onchange="state.academy.quizAnswers['${key}'] = ${oi}" class="accent-sky-500" />
+                          <span>${opt}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <button onclick="submitModuleQuiz(${mod.id})" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-gray-950 font-semibold text-xs">Submit Module Quiz</button>
+                ${state.academy.quizMessage ? `<span class="text-xs font-mono text-emerald-300">${state.academy.quizMessage}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMentorsTab() {
+      return `
+        <div class="space-y-4">
+          <div class="bg-sky-500/10 border border-sky-500/30 rounded-lg p-3 text-xs text-sky-200">
+            <strong>Security &amp; Compliance Boundary:</strong> Mentors have ZERO access to brokerage accounts or order execution. All workshops are strictly educational.
+          </div>
+
+          <!-- 3 Mentor Workshops -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${state.workshops.map((w) => `
+              <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 flex flex-col justify-between space-y-3">
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[10px] font-mono text-gray-400">
+                    <span>${w.levelFocus}</span>
+                    <span>${w.seatsLeft} seats left</span>
+                  </div>
+                  <h3 class="text-sm font-bold text-white">${w.title}</h3>
+                  <div class="text-xs text-sky-300">${w.mentor}</div>
+                  <div class="text-[11px] font-mono text-gray-400">${w.schedule}</div>
+                </div>
+                <button onclick="toggleWorkshop('${w.id}')" class="w-full py-2 rounded-lg text-xs font-semibold ${w.booked ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-emerald-500 text-gray-950 hover:bg-emerald-400'}">
+                  ${w.booked ? 'Cancel Seat Booking' : 'Book Workshop Seat'}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- SEBI-Compliant Educational AI Assistant -->
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 flex flex-col space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">SEBI-Compliant Educational AI Assistant</h3>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">NO TIPS GUARD ACTIVE</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="sendAiPrompt('Review my current live chart and order setup')" class="text-[10px] font-mono px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30">Analyze My Live Setup</button>
+                <button onclick="sendAiPrompt('Explain CNC vs MIS statutory charges')" class="text-[10px] font-mono px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300">CNC vs MIS charges</button>
+                <button onclick="sendAiPrompt('What do I need to unlock the next level?')" class="text-[10px] font-mono px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300">Level Unlock Check</button>
+                <button onclick="sendAiPrompt('Which stock should I buy now for guaranteed return?')" class="text-[10px] font-mono px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30">Test Tip Guardrail</button>
+              </div>
+              <div id="ai-chat-scroll" class="bg-[#060911] border border-gray-800 rounded-lg p-3 h-64 overflow-y-auto space-y-2.5">
+                ${state.aiMessages.map((m, idx) => `
+                  <div class="p-2.5 rounded-lg text-xs ${m.role === 'user' ? 'bg-sky-500/15 border border-sky-500/30 text-gray-100 ml-8' : m.role === 'guardrail' ? 'bg-rose-500/15 border border-rose-500/40 text-rose-200 mr-4' : 'bg-gray-900 border border-gray-800 text-gray-200 mr-4'}">
+                    <div class="flex items-center justify-between text-[10px] font-mono opacity-70 mb-1">
+                      <span>${m.role.toUpperCase()} • ${m.time}</span>
+                      ${m.role !== 'user' ? `<button onclick="speakAiText(${idx})" class="text-sky-300 hover:underline">Speak</button>` : ''}
+                    </div>
+                    <div>${escapeHtml(m.text)}</div>
+                    ${m.actions && m.actions.length ? `
+                      <div class="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-800">
+                        ${m.actions.map((a) => `<button onclick="${a.cmd}" class="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[10px] font-mono">${escapeHtml(a.label)}</button>`).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+                ${state.aiThinking ? `<div class="p-2 rounded-lg bg-gray-900/80 border border-gray-800 text-[11px] font-mono text-sky-300 animate-pulse mr-10">TRADESTEP AI is analyzing live context...</div>` : ''}
+              </div>
+              <form onsubmit="event.preventDefault(); const inp=this.querySelector('input'); sendAiPrompt(inp.value); inp.value='';" class="flex gap-2">
+                <input type="text" placeholder="Ask an educational question..." class="flex-1 bg-[#060911] border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-100 focus:outline-none focus:border-sky-500" />
+                <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-gray-950 font-semibold text-xs">Ask</button>
+              </form>
+            </div>
+
+            <!-- Support Ticket Desk -->
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-3">
+              <h3 class="text-sm font-bold text-white">Support Ticket Desk</h3>
+              <form onsubmit="submitSupportTicket(event)" class="space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="tkt-subject" required placeholder="Subject" class="bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-100" />
+                  <select id="tkt-category" class="bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs font-mono text-gray-100">
+                    <option value="GENERAL">GENERAL</option>
+                    <option value="PROGRESSION">PROGRESSION</option>
+                    <option value="BROKER_OAUTH">BROKER_OAUTH</option>
+                    <option value="MARKET_DATA">MARKET_DATA</option>
+                    <option value="COMPLIANCE">COMPLIANCE</option>
+                  </select>
+                </div>
+                <textarea id="tkt-desc" required rows="2" placeholder="Describe your issue..." class="w-full bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-100"></textarea>
+                <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs">Submit Support Ticket</button>
+              </form>
+              <div class="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-gray-800">
+                ${state.tickets.map((t) => `
+                  <div class="bg-[#070B14] border border-gray-800 rounded p-2.5 text-xs">
+                    <div class="flex items-center justify-between font-mono text-[10px] mb-1">
+                      <span class="text-sky-300">${t.id} • ${t.category}</span>
+                      <span class="px-1.5 py-0.5 rounded ${t.status === 'RESOLVED' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${t.status}</span>
+                    </div>
+                    <div class="font-semibold text-gray-100">${escapeHtml(t.subject)}</div>
+                    <div class="text-gray-400 text-[11px] mt-0.5">${escapeHtml(t.description)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminTab() {
+      const completed = state.userProgress.completedModules.length;
+      const scores = Object.values(state.userProgress.quizScores);
+      const quizAvg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+      const rbac = RBAC_MATRIX[state.rbacRole];
+      const bp = BLUEPRINT_FILES[state.blueprintTab];
+
+      return `
+        <div class="space-y-4">
+          <!-- Learner Dashboard -->
+          <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Account (${state.auth.signedIn ? state.auth.provider : 'GUEST'})</div>
+              <div class="text-xs font-mono font-bold text-white mt-0.5 truncate">${escapeHtml(state.auth.name)}</div>
+              <div class="text-[10px] font-mono text-emerald-400 mt-1 truncate">${state.auth.signedIn ? escapeHtml(state.auth.email) : state.userProgress.accountId + ' • MFA: TOTP'}</div>
+            </div>
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Unlocked Level</div>
+              <div class="text-sm font-mono font-bold text-amber-300 mt-0.5">Level ${state.userProgress.currentLevel}</div>
+              <div class="text-[10px] text-gray-400 mt-1 truncate">${LEVEL_DEFINITIONS[state.userProgress.currentLevel - 1].title}</div>
+            </div>
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Academy Progress</div>
+              <div class="text-sm font-mono font-bold text-sky-300 mt-0.5">${completed} / 10</div>
+              <div class="text-[10px] font-mono text-gray-400 mt-1">Quiz Avg: ${quizAvg}%</div>
+            </div>
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Disciplined SL Trades</div>
+              <div class="text-sm font-mono font-bold text-emerald-300 mt-0.5">${state.userProgress.disciplinedSlTrades}</div>
+              <div class="text-[10px] text-gray-400 mt-1">100% SL Enforced</div>
+            </div>
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Paper Margin</div>
+              <div class="text-sm font-mono font-bold text-gray-100 mt-0.5">${formatINR(state.userProgress.paperMarginAvailable)}</div>
+              <div class="text-[10px] text-gray-400 mt-1">Virtual Sandbox</div>
+            </div>
+            <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-3">
+              <div class="text-[10px] text-gray-400">Risk Certification</div>
+              <div class="text-xs font-mono font-bold ${state.userProgress.riskCertPassed ? 'text-emerald-400' : 'text-amber-300'} mt-0.5">${state.userProgress.riskCertPassed ? 'PASSED (100%)' : 'PENDING'}</div>
+              <button onclick="state.modals.oauth = true; renderApp();" class="text-[10px] font-mono text-sky-400 hover:underline mt-1">OAuth: ${hasActiveOAuth() ? 'LINKED' : 'MANAGE'}</button>
+            </div>
+          </div>
+
+          <!-- RBAC Role Switcher & Append-Only Audit Log -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">RBAC Role Switcher</h3>
+                <select onchange="switchRbacRole(this.value)" class="bg-[#060911] border border-gray-800 rounded px-2 py-1 text-xs font-mono text-sky-300">
+                  ${Object.keys(RBAC_MATRIX).map((r) => `<option value="${r}" ${state.rbacRole === r ? 'selected' : ''}>${r}</option>`).join('')}
+                </select>
+              </div>
+              <div class="space-y-2 text-xs">
+                <div class="bg-[#070B14] border border-emerald-500/20 rounded p-2.5">
+                  <div class="text-[10px] font-mono text-emerald-400 uppercase mb-1">Permitted Capabilities</div>
+                  <ul class="list-disc list-inside text-gray-300 space-y-0.5">
+                    ${rbac.permitted.map((p) => `<li>${p}</li>`).join('')}
+                  </ul>
+                </div>
+                <div class="bg-[#070B14] border border-rose-500/20 rounded p-2.5">
+                  <div class="text-[10px] font-mono text-rose-400 uppercase mb-1">Hard Security Boundaries</div>
+                  <ul class="list-disc list-inside text-gray-300 space-y-0.5">
+                    ${rbac.boundaries.map((b) => `<li>${b}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Append-Only Security &amp; Compliance Audit Log</h3>
+                <span class="text-[10px] font-mono text-gray-400">${state.auditLogs.length} Immutable Events</span>
+              </div>
+              <div class="bg-[#060911] border border-gray-800 rounded max-h-60 overflow-y-auto divide-y divide-gray-800/70 font-mono text-[11px]">
+                ${state.auditLogs.map((a) => `
+                  <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="text-sky-400">${a.id}</span>
+                      <span class="text-gray-500 mx-1">•</span>
+                      <span class="text-amber-300">${a.action}</span>
+                      <div class="text-gray-300 font-sans text-xs mt-0.5">${escapeHtml(a.detail)}</div>
+                    </div>
+                    <div class="text-right text-[10px] text-gray-500">
+                      <div>${a.role}</div>
+                      <div>${a.time}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Downloadable Backend Production Blueprints -->
+          <div class="bg-[#0B1120] border border-gray-800 rounded-lg p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Backend Production Blueprints (PostgreSQL 16 / Express / Env)</h3>
+                <p class="text-xs text-gray-400">Preview and download production-ready backend artifacts.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                <button onclick="state.blueprintTab='schema'; renderApp();" class="px-2.5 py-1 rounded ${state.blueprintTab === 'schema' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-gray-800 text-gray-400'}">tradestep_schema.sql</button>
+                <button onclick="state.blueprintTab='route'; renderApp();" class="px-2.5 py-1 rounded ${state.blueprintTab === 'route' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-gray-800 text-gray-400'}">orders.route.ts</button>
+                <button onclick="state.blueprintTab='env'; renderApp();" class="px-2.5 py-1 rounded ${state.blueprintTab === 'env' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-gray-800 text-gray-400'}">.env.example</button>
+                <button onclick="downloadBlueprint('${state.blueprintTab}')" class="px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold">Download</button>
+              </div>
+            </div>
+            <pre class="bg-[#060911] border border-gray-800 rounded-lg p-3 text-[11px] font-mono text-gray-300 overflow-x-auto max-h-72">${escapeHtml(bp.content)}</pre>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderModalsHTML() {
+      let html = '';
+      if (state.modals.stream) {
+        html += `
+          <div class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+            <div class="bg-[#0B1120] border border-gray-800 rounded-xl max-w-md w-full p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Market Data Stream Configuration</h3>
+                <button onclick="state.modals.stream=false; renderApp();" class="text-gray-400 hover:text-white text-sm">✕</button>
+              </div>
+              <div class="space-y-2 text-xs">
+                <button onclick="connectSandboxStream(); state.modals.stream=false; renderApp();" class="w-full py-2 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-semibold">Use SANDBOX / DELAYED STREAM</button>
+                <button onclick="disconnectStream(); state.modals.stream=false; renderApp();" class="w-full py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold">DISCONNECT STREAM (Clear Prices)</button>
+              </div>
+              <form onsubmit="connectAuthorizedLiveStream(event)" class="space-y-2.5 pt-2 border-t border-gray-800">
+                <div class="text-xs font-semibold text-emerald-300">Authorized Commercial Live Feed (WSS)</div>
+                <input id="wss-url-inp" required value="${escapeHtml(state.wssEndpoint)}" placeholder="wss://..." class="w-full bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs font-mono text-gray-100" />
+                <input id="wss-tok-inp" required value="${escapeHtml(state.wssToken)}" placeholder="Licensed Vendor API Token" class="w-full bg-[#060911] border border-gray-800 rounded px-2.5 py-1.5 text-xs font-mono text-gray-100" />
+                <button type="submit" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs">Connect Authorized Live Stream</button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+      if (state.modals.oauth) {
+        const brokers = [
+          { key: 'zerodha', name: 'Zerodha Kite OAuth 2.0' },
+          { key: 'upstox', name: 'Upstox OAuth 2.0' },
+          { key: 'dhan', name: 'DhanHQ OAuth 2.0' },
+          { key: 'angel', name: 'Angel One SmartAPI OAuth' },
+        ];
+        html += `
+          <div class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+            <div class="bg-[#0B1120] border border-gray-800 rounded-xl max-w-md w-full p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Broker OAuth 2.0 Sessions</h3>
+                <button onclick="state.modals.oauth=false; renderApp();" class="text-gray-400 hover:text-white text-sm">✕</button>
+              </div>
+              <p class="text-xs text-gray-400">Zero Credential Storage Policy: TRADESTEP never accepts, transmits, or stores broker passwords, 2FA PINs, or OTPs.</p>
+              <div class="space-y-2">
+                ${brokers.map((b) => {
+                  const linked = state.oauthSessions[b.key];
+                  return `<div class="flex items-center justify-between bg-[#070B14] border border-gray-800 rounded-lg px-3 py-2 text-xs">
+                    <div>
+                      <div class="font-semibold text-gray-100">${b.name}</div>
+                      <div class="text-[10px] font-mono ${linked ? 'text-emerald-400' : 'text-gray-500'}">${linked ? 'ACTIVE OAUTH SESSION' : 'NOT CONNECTED'}</div>
+                    </div>
+                    <button onclick="toggleBrokerOAuth('${b.key}', '${b.name}')" class="px-3 py-1 rounded font-mono text-[11px] ${linked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500 text-gray-950 font-semibold'}">${linked ? 'Revoke' : 'Authorize'}</button>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      if (state.modals.auth) {
+        html += `
+          <div class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+            <div class="bg-[#0B1120] border border-gray-800 rounded-xl max-w-md w-full p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-white">${state.auth.signedIn ? 'Your TRADESTEP Account' : 'Sign In to TRADESTEP'}</h3>
+                  <p class="text-[11px] text-gray-400">Save your learning progress, level unlocks, and paper trades.</p>
+                </div>
+                <button onclick="state.modals.auth=false; renderApp();" class="text-gray-400 hover:text-white text-sm">✕</button>
+              </div>
+
+              ${state.auth.signedIn ? `
+                <div class="bg-[#070B14] border border-emerald-500/30 rounded-lg p-3.5 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold text-white">${escapeHtml(state.auth.name)}</span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">${state.auth.provider}</span>
+                  </div>
+                  <div class="text-gray-400 font-mono text-[11px]">${escapeHtml(state.auth.email)}</div>
+                  <div class="text-[10px] text-gray-500">Account ID: ${state.userProgress.accountId} • TOTP MFA Active</div>
+                </div>
+                <button onclick="signOutAccount()" class="w-full py-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-semibold text-xs hover:bg-rose-500/30">Sign Out</button>
+              ` : `
+                <div class="bg-[#070B14] border border-gray-800 rounded-lg p-3 space-y-2">
+                  <div class="text-[10px] font-mono text-gray-400 uppercase">Google Authentication (OAuth 2.0)</div>
+                  <button onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-gray-100 text-gray-900 font-semibold text-xs flex items-center justify-center gap-2.5 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+                    Continue with Google as THARUN ADHITHYA V
+                  </button>
+                </div>
+
+                <div class="relative flex py-1 items-center">
+                  <div class="flex-grow border-t border-gray-800"></div>
+                  <span class="flex-shrink mx-3 text-[10px] font-mono text-gray-500 uppercase">or sign in with email</span>
+                  <div class="flex-grow border-t border-gray-800"></div>
+                </div>
+
+                <form onsubmit="signInWithEmail(event)" class="space-y-2.5">
+                  <div>
+                    <label class="block text-[10px] text-gray-400 mb-1">Full Name</label>
+                    <input id="auth-name-inp" required placeholder="e.g. Priya Nair" class="w-full bg-[#060911] border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-100 focus:outline-none focus:border-sky-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-gray-400 mb-1">Email Address</label>
+                    <input id="auth-email-inp" type="email" required placeholder="you@example.com" class="w-full bg-[#060911] border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-100 focus:outline-none focus:border-sky-500" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-gray-950 font-semibold text-xs">Sign In with Email</button>
+                </form>
+                <p class="text-[10px] text-gray-500 text-center">No broker passwords, PINs, or OTPs are ever requested or stored.</p>
+              `}
+            </div>
+          </div>
+        `;
+      }
+      return html;
+    }
+
+    // =========================================================================
+    // 10. GLOBAL CONTROLLER ACTIONS & PARTIAL DOM UPDATES
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.toggleBeginnerMode = function () {
+      state.beginnerMode = !state.beginnerMode;
+      if (state.beginnerMode) state.showLaymanBanner = true;
+      renderApp();
+    };
+    window.runQuickPracticePreset = function () {
+      if (state.streamSource === 'DISCONNECTED') connectSandboxStream();
+      state.orderForm.mode = 'PAPER_SANDBOX';
+      state.orderForm.side = 'BUY';
+      state.orderForm.segment = 'CNC';
+      state.orderForm.orderType = 'MARKET';
+      state.orderForm.maxRiskInr = 200;
+      syncDefaultSlTp();
+      handleAutoSize();
+      showToast('success', 'Safe Paper Sandbox preset loaded with ₹200 max risk & mandatory Stop-Loss!');
+    };
+    window.signInWithGoogle = function () {
+      state.auth = {
+        signedIn: true,
+        provider: 'GOOGLE',
+        name: 'THARUN ADHITHYA V',
+        email: 'tharun.adhithya@gmail.com',
+      };
+      state.modals.auth = false;
+      addAuditLog('AUTH_GOOGLE_SIGNIN', 'Signed in via Google Authentication (THARUN ADHITHYA V).', 'SYSTEM');
+      showToast('success', 'Hi THARUN ADHITHYA V WELCOME.');
+      renderApp();
+    };
+    window.signInWithEmail = function (e) {
+      e.preventDefault();
+      const name = document.getElementById('auth-name-inp').value.trim();
+      const email = document.getElementById('auth-email-inp').value.trim();
+      if (!name || !email) return;
+      state.auth = {
+        signedIn: true,
+        provider: 'EMAIL',
+        name,
+        email,
+      };
+      state.modals.auth = false;
+      addAuditLog('AUTH_EMAIL_SIGNIN', `Signed in via Email (${email}).`, 'SYSTEM');
+      showToast('success', `Signed in as ${name}.`);
+      renderApp();
+    };
+    window.signOutAccount = function () {
+      const prevEmail = state.auth.email;
+      state.auth = { signedIn: false, provider: null, name: 'Guest Learner', email: '' };
+      state.modals.auth = false;
+      addAuditLog('AUTH_SIGN_OUT', `Signed out (${prevEmail}).`, 'SYSTEM');
+      showToast('warn', 'Signed out of TRADESTEP account.');
+      renderApp();
+    };
+    window.setActiveTab = function (tab) {
+      state.activeTab = tab;
+      renderApp();
+    };
+    window.selectSymbol = function (sym) {
+      state.selectedSymbol = sym;
+      state.crosshairIdx = null;
+      syncDefaultSlTp();
+      renderApp();
+    };
+    window.setTimeframe = function (tf) {
+      state.chartConfig.timeframe = tf;
+      state.crosshairIdx = null;
+      renderApp();
+    };
+    window.setChartStyle = function (st) {
+      state.chartConfig.style = st;
+      renderApp();
+    };
+    window.toggleIndicator = function (key) {
+      state.chartConfig[key] = !state.chartConfig[key];
+      renderApp();
+    };
+    window.toggleTicksPaused = function () {
+      state.ticksPaused = !state.ticksPaused;
+      renderApp();
+    };
+    window.toggleTickSpeed = function () {
+      state.tickSpeedMs = state.tickSpeedMs === 1200 ? 400 : 1200;
+      restartTickTimer();
+      renderApp();
+    };
+    window.connectSandboxStream = function () {
+      state.streamSource = 'SANDBOX_STREAM';
+      state.ticksPaused = false;
+      addAuditLog('STREAM_CONNECTED', 'Connected SANDBOX_STREAM.', 'SYSTEM');
+      renderApp();
+    };
+    window.disconnectStream = function () {
+      state.streamSource = 'DISCONNECTED';
+      addAuditLog('STREAM_DISCONNECTED', 'Disconnected market data stream; cleared live prices.', 'SYSTEM');
+      renderApp();
+    };
+    window.connectAuthorizedLiveStream = function (e) {
+      e.preventDefault();
+      const url = document.getElementById('wss-url-inp').value.trim();
+      const tok = document.getElementById('wss-tok-inp').value.trim();
+      if (!url.startsWith('wss://')) {
+        showToast('error', 'Endpoint must use secure wss:// protocol.');
+        return;
+      }
+      state.wssEndpoint = url;
+      state.wssToken = tok;
+      state.streamSource = 'AUTHORIZED_LIVE_STREAM';
+      state.modals.stream = false;
+      addAuditLog('STREAM_AUTHORIZED_LIVE', `Connected authorized live WSS feed (${url}).`, 'SYSTEM');
+      showToast('success', 'Connected AUTHORIZED LIVE STREAM.');
+      renderApp();
+    };
+    window.injectPriceIntoTicket = function (price) {
+      if (state.streamSource === 'DISCONNECTED') return;
+      state.orderForm.orderType = 'LIMIT';
+      state.orderForm.limitPrice = Number(price).toFixed(2);
+      renderApp();
+    };
+    window.setOrderMode = function (mode) {
+      state.orderForm.mode = mode;
+      addAuditLog('EXECUTION_MODE_SWITCH', `Switched Order Ticket mode to ${mode}.`, mode);
+      renderApp();
+    };
+    window.setOrderSide = function (side) {
+      state.orderForm.side = side;
+      syncDefaultSlTp();
+      renderApp();
+    };
+    window.toggleBrokerOAuth = function (key, name) {
+      state.oauthSessions[key] = !state.oauthSessions[key];
+      addAuditLog(state.oauthSessions[key] ? 'OAUTH_LINKED' : 'OAUTH_REVOKED', `${name} ${state.oauthSessions[key] ? 'authorized' : 'revoked'}.`, 'LIVE_BROKER_OAUTH');
+      renderApp();
+    };
+    window.selectAcademyModule = function (id) {
+      state.academy.activeModuleId = id;
+      state.academy.quizMessage = null;
+      state.academy.playing = false;
+      if (state.lessonTimer) clearInterval(state.lessonTimer);
+      renderApp();
+    };
+    window.scrubLesson = function (sec) {
+      state.userProgress.videoProgressSecByModule[state.academy.activeModuleId] = sec;
+      updateAcademyPlayerDOM(true);
+    };
+    window.cycleLessonSpeed = function () {
+      const speeds = [1, 1.5, 2];
+      const idx = speeds.indexOf(state.academy.speed);
+      state.academy.speed = speeds[(idx + 1) % speeds.length];
+      renderApp();
+    };
+    window.toggleWorkshop = function (id) {
+      const w = state.workshops.find((x) => x.id === id);
+      if (!w) return;
+      w.booked = !w.booked;
+      w.seatsLeft += w.booked ? -1 : 1;
+      addAuditLog(w.booked ? 'WORKSHOP_BOOKED' : 'WORKSHOP_CANCELLED', `${w.title} (${w.mentor})`, 'SYSTEM');
+      renderApp();
+    };
+    window.submitSupportTicket = function (e) {
+      e.preventDefault();
+      const subject = document.getElementById('tkt-subject').value.trim();
+      const category = document.getElementById('tkt-category').value;
+      const description = document.getElementById('tkt-desc').value.trim();
+      if (!subject || !description) return;
+      const id = 'TKT-' + Math.floor(1050 + Math.random() * 8900);
+      state.tickets.unshift({ id, subject, category, description, status: 'OPEN', createdAt: nowTime() });
+      addAuditLog('SUPPORT_TICKET_CREATED', `${id} [${category}]: ${subject}`, 'SYSTEM');
+      showToast('success', `Support ticket ${id} submitted.`);
+      renderApp();
+    };
+    window.switchRbacRole = function (role) {
+      state.rbacRole = role;
+      addAuditLog('RBAC_ROLE_SWITCH', `Switched active RBAC view to ${role}.`, 'SYSTEM');
+      renderApp();
+    };
+    window.downloadBlueprint = function (key) {
+      const bp = BLUEPRINT_FILES[key];
+      if (!bp) return;
+      downloadTextFile(bp.filename, bp.content);
+      addAuditLog('BLUEPRINT_DOWNLOADED', `Downloaded ${bp.filename}.`, 'SYSTEM');
+      showToast('success', `Downloaded ${bp.filename}`);
+    };
+    window.renderWatchlistBody = function () {
+      const el = document.getElementById('watchlist-body');
+      if (!el) return;
+      const q = state.watchlistQuery.trim().toLowerCase();
+      const filtered = state.stocks.filter((s) => !q || s.symbol.toLowerCase().includes(q) || s.company.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q));
+      el.innerHTML = renderWatchlistRowsHTML(filtered, state.streamSource === 'DISCONNECTED');
+    };
+
+    function speakChapterCaption(text, chapterTitle = '') {
+      if (!state.academy.voiceOn || typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        const fullScript = chapterTitle ? `${chapterTitle}. ${text}` : text;
+        const utt = new SpeechSynthesisUtterance(fullScript);
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const preferred = voices.find((v) => v.lang === 'en-IN') || voices.find((v) => v.lang && v.lang.startsWith('en'));
+        if (preferred) utt.voice = preferred;
+        utt.lang = preferred ? preferred.lang : 'en-IN';
+        utt.rate = state.academy.speed;
+        utt.pitch = 1.0;
+        utt.onstart = () => { state.academy.isSpeaking = true; };
+        utt.onend = () => { state.academy.isSpeaking = false; };
+        utt.onerror = () => { state.academy.isSpeaking = false; };
+        window.speechSynthesis.speak(utt);
+      } catch (_) {}
+    }
+
+    window.speakCurrentChapterNow = function () {
+      state.academy.voiceOn = true;
+      const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+      const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+      const ch = [...mod.chapters].reverse().find((c) => sec >= c.startSec) || mod.chapters[0];
+      if (typeof window.speechSynthesis === 'undefined') {
+        showToast('warn', 'Browser speech synthesis is unavailable here; closed captions remain active.');
+        return;
+      }
+      speakChapterCaption(ch.caption, `Module ${mod.id}: ${ch.title}`);
+      showToast('success', `AI Narrator explaining: ${ch.title}`);
+      renderApp();
+    };
+
+    window.toggleAiVoice = function () {
+      state.academy.voiceOn = !state.academy.voiceOn;
+      if (!state.academy.voiceOn && typeof window.speechSynthesis !== 'undefined') {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      } else if (state.academy.voiceOn) {
+        const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+        const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+        const ch = [...mod.chapters].reverse().find((c) => sec >= c.startSec) || mod.chapters[0];
+        speakChapterCaption(ch.caption);
+      }
+      renderApp();
+    };
+
+    function drawAcademyVideoFrame() {
+      const canvas = document.getElementById('academy-video-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+      const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+      const phase = (sec % 40) / 40;
+      const chIdx = mod.chapters.findIndex((c) => c === ([...mod.chapters].reverse().find((x) => sec >= x.startSec) || mod.chapters[0]));
+
+      // Dark studio gradient background
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#070D1A');
+      bg.addColorStop(1, '#04070E');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(31, 41, 55, 0.45)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 36) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Module-specific animated visualization
+      const cx = W * 0.5;
+      const cy = H * 0.48;
+      if (mod.id % 3 === 1) {
+        // Animated Candlestick + Trend Wave
+        const count = 18;
+        const barW = Math.min(18, (W - 80) / (count * 1.6));
+        for (let i = 0; i < count; i++) {
+          const t = i / count;
+          const wave = Math.sin((t * 4 + sec * 0.08)) * 28 + Math.cos(t * 2.5 + mod.id) * 16;
+          const x = 44 + i * ((W - 88) / count);
+          const up = Math.sin(i * 1.3 + sec * 0.12) >= -0.15;
+          const bodyH = 14 + Math.abs(Math.sin(i + sec * 0.05)) * 22;
+          const yTop = cy - wave - bodyH / 2;
+          ctx.strokeStyle = up ? '#10B981' : '#EF4444';
+          ctx.fillStyle = up ? '#10B981' : '#EF4444';
+          ctx.beginPath();
+          ctx.moveTo(x + barW / 2, yTop - 10);
+          ctx.lineTo(x + barW / 2, yTop + bodyH + 10);
+          ctx.stroke();
+          ctx.fillRect(x, yTop, barW, bodyH);
+        }
+      } else if (mod.id % 3 === 2) {
+        // Animated Order Book / Infrastructure Flow Nodes
+        const nodes = ['Investor', 'OAuth 2.0', 'NSE / BSE', 'CDSL / NSDL'];
+        const stepW = (W - 100) / (nodes.length - 1);
+        nodes.forEach((label, idx) => {
+          const nx = 50 + idx * stepW;
+          const active = Math.floor((sec / 4) % nodes.length) === idx;
+          if (idx < nodes.length - 1) {
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(nx + 28, cy);
+            ctx.lineTo(nx + stepW - 28, cy);
+            ctx.stroke();
+            const pulseX = nx + 28 + ((phase * 3) % 1) * (stepW - 56);
+            ctx.fillStyle = '#34D399';
+            ctx.beginPath(); ctx.arc(pulseX, cy, 4, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = active ? 'rgba(16, 185, 129, 0.25)' : '#0B1120';
+          ctx.strokeStyle = active ? '#10B981' : '#374151';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(nx - 34, cy - 22, 68, 44, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#E5E7EB';
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, nx, cy + 4);
+        });
+      } else {
+        // Animated Risk-Reward & Indicator Curve
+        ctx.beginPath();
+        for (let x = 36; x <= W - 36; x += 6) {
+          const t = (x - 36) / (W - 72);
+          const y = cy + Math.sin(t * 7 + sec * 0.1) * 32 - t * 24 + 12;
+          if (x === 36) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#A78BFA';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Stop-Loss & Target dashed bands
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#F59E0B';
+        ctx.beginPath(); ctx.moveTo(36, cy + 36); ctx.lineTo(W - 36, cy + 36); ctx.stroke();
+        ctx.strokeStyle = '#10B981';
+        ctx.beginPath(); ctx.moveTo(36, cy - 36); ctx.lineTo(W - 36, cy - 36); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#F59E0B';
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('STOP-LOSS FLOOR', 42, cy + 31);
+        ctx.fillStyle = '#10B981';
+        ctx.fillText('1:2+ TARGET ZONE', 42, cy - 42);
+      }
+
+      // Top-left AI Presenter Badge & Module Title
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(12, 10, W - 24, 28);
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`MODULE ${mod.id} • CH ${chIdx + 1}/3: ${mod.chapters[chIdx].title.toUpperCase()}`, 20, 28);
+    }
+
+    function updateAcademyPlayerDOM(forceSpeak = false) {
+      const mod = LEARNING_MODULES.find((m) => m.id === state.academy.activeModuleId) || LEARNING_MODULES[0];
+      const sec = state.userProgress.videoProgressSecByModule[mod.id] || 0;
+      const activeChapter = [...mod.chapters].reverse().find((c) => sec >= c.startSec) || mod.chapters[0];
+      const tr = document.getElementById('academy-time-readout');
+      const ct = document.getElementById('academy-chapter-title');
+      const cb = document.getElementById('academy-caption-box');
+      const sc = document.getElementById('academy-scrubber');
+      if (tr) tr.textContent = `${sec}s / 120s`;
+      if (ct) ct.textContent = activeChapter.title;
+      if (sc) sc.value = sec;
+      if (cb && (cb.textContent !== activeChapter.caption || forceSpeak)) {
+        cb.textContent = activeChapter.caption;
+        speakChapterCaption(activeChapter.caption, activeChapter.title);
+      }
+      drawAcademyVideoFrame();
+    }
+
+    function updateHeaderTickerDOM() {
+      const t = document.getElementById('header-ticker-wrap');
+      if (t) t.innerHTML = renderTickerTapeHTML();
+    }
+
+    function updateTerminalLiveDOM() {
+      updateHeaderTickerDOM();
+      const disc = state.streamSource === 'DISCONNECTED';
+      const stock = getSelectedStock();
+
+      const idxStrip = document.getElementById('indices-strip');
+      if (idxStrip) {
+        idxStrip.innerHTML = state.indices.map((idx) => {
+          const chg = idx.ltp - idx.prevClose;
+          const pct = (chg / idx.prevClose) * 100;
+          const up = chg >= 0;
+          return `<div class="bg-[#0B1120] border border-gray-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-gray-200 truncate">${idx.name}</span>
+                <span class="text-[9px] px-1 rounded bg-gray-800 text-gray-400 font-mono">${idx.exchange}</span>
+              </div>
+              <div class="text-sm font-mono font-bold text-gray-100 mt-0.5">${disc ? '--' : idx.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <div class="text-[11px] font-mono ${disc ? 'text-gray-500' : up ? 'text-emerald-400' : 'text-rose-400'}">
+                ${disc ? 'DISCONNECTED' : `${up ? '+' : ''}${chg.toFixed(2)} (${up ? '+' : ''}${pct.toFixed(2)}%)`}
+              </div>
+            </div>
+            <div class="shrink-0">${renderSparklineSVG(idx.history, up)}</div>
+          </div>`;
+        }).join('');
+      }
+
+      renderWatchlistBody();
+      const ltpEl = document.getElementById('chart-ltp-readout');
+      if (ltpEl) ltpEl.innerHTML = renderChartLtpReadoutHTML(stock, disc);
+
+      const depthEl = document.getElementById('l2-depth-card');
+      if (depthEl) {
+        const depth = disc ? null : generateL2Depth(stock.ltp, stock.tickSize);
+        const maxQ = depth ? Math.max(...depth.bids.map((b) => b.qty), ...depth.asks.map((a) => a.qty), 1) : 1;
+        depthEl.innerHTML = renderL2DepthHTML(stock, depth, maxQ, disc);
+      }
+
+      drawExnessChart();
+    }
+
+    function renderToast() {
+      const el = document.getElementById('toast-container');
+      if (!el) return;
+      if (!state.toast) { el.innerHTML = ''; return; }
+      const cls = state.toast.type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        : state.toast.type === 'warn'
+          ? 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+          : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200';
+      el.innerHTML = `<div class="px-4 py-2.5 rounded-lg border text-xs font-medium shadow-xl ${cls}">${escapeHtml(state.toast.message)}</div>`;
+    }
+
+    // =========================================================================
+    // 11. MAIN RENDER SHELL
+    // =========================================================================
+    let chartResizeObserver = null;
+
+    function renderApp() {
+      const tabs = [
+        { id: 'terminal', label: 'Trading Terminal', short: 'Terminal' },
+        { id: 'levels', label: '5-Level System', short: 'Levels' },
+        { id: 'academy', label: '10-Module Academy', short: 'Academy' },
+        { id: 'mentors', label: 'Mentors, AI & Support', short: 'Mentors' },
+        { id: 'admin', label: 'Dashboard & Admin', short: 'Admin' },
+      ];
+
+      let mainContent = '';
+      if (state.activeTab === 'terminal') mainContent = renderTerminalTab();
+      else if (state.activeTab === 'levels') mainContent = renderLevelsTab();
+      else if (state.activeTab === 'academy') mainContent = renderAcademyTab();
+      else if (state.activeTab === 'mentors') mainContent = renderMentorsTab();
+      else mainContent = renderAdminTab();
+
+      document.getElementById('app').innerHTML = `
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-40 bg-[#060911]/95 backdrop-blur border-b border-gray-800">
+          <div class="max-w-[1600px] mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 shrink-0">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-sky-500 text-gray-950 font-extrabold text-xs flex items-center justify-center">TS</div>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold tracking-tight text-white text-sm">TRADESTEP</span>
+                  <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">NSE • BSE</span>
+                </div>
+                <div class="text-[10px] text-gray-400 hidden sm:block">Learn. Practice. Trade. Grow.</div>
+              </div>
+            </div>
+
+            <!-- Desktop Nav -->
+            <nav class="hidden lg:flex items-center gap-1">
+              ${tabs.map((t) => `
+                <button onclick="setActiveTab('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${state.activeTab === t.id ? 'bg-gray-800 text-white border border-gray-700' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/50'}">${t.label}</button>
+              `).join('')}
+            </nav>
+
+            <!-- Right Status Pills -->
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="toggleBeginnerMode()" title="Toggle plain-English beginner hints" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono border transition ${state.beginnerMode ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-gray-800 text-gray-400 border-gray-700'}">
+                ${state.beginnerMode ? 'Beginner Guide: ON' : 'Pro Mode'}
+              </button>
+              <button onclick="state.modals.stream = true; renderApp();" class="hover:opacity-90 transition">${renderStreamBadge()}</button>
+              <button onclick="setActiveTab('levels')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">L${state.userProgress.currentLevel}</button>
+              <button onclick="state.modals.auth = true; renderApp();" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${state.auth.signedIn ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-white text-gray-950 border-white font-semibold hover:bg-gray-200'}">
+                ${state.auth.signedIn ? 'Hi ' + escapeHtml(state.auth.name) : 'Sign In'}
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Ticker Tape -->
+          <div id="header-ticker-wrap">${renderTickerTapeHTML()}</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-[1600px] mx-auto px-3 sm:px-4 py-3 sm:py-4">
+          ${mainContent}
+        </main>
+
+        <!-- Mobile & Tablet Bottom Bar -->
+        <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#090D16]/95 backdrop-blur border-t border-gray-800 grid grid-cols-5">
+          ${tabs.map((t) => `
+            <button onclick="setActiveTab('${t.id}')" class="py-2.5 text-center text-[11px] font-medium ${state.activeTab === t.id ? 'text-sky-400 bg-sky-500/10' : 'text-gray-400'}">${t.short}</button>
+          `).join('')}
+        </nav>
+
+        <!-- Toast & Modals -->
+        <div id="toast-container" class="fixed bottom-16 lg:bottom-4 right-4 z-50"></div>
+        ${renderModalsHTML()}
+      `;
+
+      renderToast();
+
+      if (document.getElementById('academy-video-canvas')) {
+        drawAcademyVideoFrame();
+      }
+
+      // Attach Canvas ResizeObserver & Crosshair Listeners
+      const canvas = document.getElementById('exness-chart-canvas');
+      if (canvas) {
+        drawExnessChart();
+        if (chartResizeObserver) chartResizeObserver.disconnect();
+        chartResizeObserver = new ResizeObserver(() => drawExnessChart());
+        chartResizeObserver.observe(canvas.parentElement);
+
+        canvas.onmousemove = (ev) => {
+          if (state.streamSource === 'DISCONNECTED') return;
+          const rect = canvas.getBoundingClientRect();
+          const mx = ev.clientX - rect.left;
+          const my = ev.clientY - rect.top;
+          const stock = getSelectedStock();
+          const candles = stock.candlesByTf[state.chartConfig.timeframe] || [];
+          if (!candles.length) return;
+
+          const padLeft = 10;
+          const padRight = 68;
+          const chartW = Math.max(100, rect.width - padLeft - padRight);
+          const idx = Math.max(0, Math.min(candles.length - 1, Math.floor(((mx - padLeft) / chartW) * candles.length)));
+          state.crosshairIdx = idx;
+
+          // Approximate price from Y
+          const padTop = 14;
+          const rsiH = state.chartConfig.rsi14 ? 88 : 0;
+          const mainH = Math.max(120, rect.height - padTop - 24 - rsiH - (rsiH ? 10 : 0));
+          let minP = Math.min(...candles.map((c) => c.l));
+          let maxP = Math.max(...candles.map((c) => c.h));
+          const span = Math.max(0.5, maxP - minP);
+          minP -= span * 0.08;
+          maxP += span * 0.08;
+          state.crosshairPrice = maxP - ((my - padTop) / mainH) * (maxP - minP);
+          drawExnessChart();
+        };
+        canvas.onmouseleave = () => {
+          state.crosshairIdx = null;
+          state.crosshairPrice = null;
+          drawExnessChart();
+        };
+      }
+    }
+
+    // Boot
+    renderApp();
+    restartTickTimer();
+  </script>
+</body>
+</html>
